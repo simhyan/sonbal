@@ -63,7 +63,7 @@ export async function unlock() {
 }
 // 가족 노래: 처음에는 목록만 받고, 노래는 고를 때 하나씩 받는다
 async function opened(name) {
-  const r = await fetch('family/' + name + '?v=2'); if (!r.ok) throw new Error('family ' + r.status);
+  const r = await fetch('family/' + name + '?v=4'); if (!r.ok) throw new Error('family ' + r.status);
   const d = await r.arrayBuffer(), k = await crypto.subtle.importKey('raw', key, 'AES-CBC', false, ['decrypt']);
   const p = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: d.slice(0, 16) }, k, d.slice(16)));
   if (new TextDecoder().decode(p.subarray(0, 7)) !== 'SONBAL2') throw new Error('family key'); return p.slice(7);

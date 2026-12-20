@@ -1,6 +1,6 @@
-import { SONGS, LEAD_IN, renderSong, chart } from './song.js?v=070';
-import * as mine from './mymusic.js?v=070';
-import { loadPose, openCamera, track } from './pose.js?v=070';
+import { LEAD_IN, chart } from './song.js?v=073';
+import * as mine from './mymusic.js?v=073';
+import { loadPose, openCamera, track } from './pose.js?v=073';
 
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), video = $('cam');
 const Q = new URLSearchParams(location.search), SIM = Q.has('sim') ? +Q.get('sim') || 0 : null; // ?sim=0.2 : 카메라 없이 가짜 몸으로 시험
@@ -48,15 +48,15 @@ function acAt(perf) {
 }
 const songAt = perf => acAt(perf) - startAt;
 let heard = null, my = null, fam = [], famWait = false, page = 0; // my: 내가 넣은 음악, fam: 담아 둔 가족 노래들
-const all = () => [...SONGS, ...fam, ...(my ? [my] : [])];
-const sound = o => o.fam ? mine.fetchSong(o, ac) : o.buffer || renderSong(o);
+const all = () => [...fam, ...(my ? [my] : [])];
+const sound = o => o.fam ? mine.fetchSong(o, ac) : o.buffer;
 async function preview(o) { // 고르는 동안 노래를 들려준다
   if (heard === o && src) return; heard = o;
   try { const b = await sound(o); if (heard !== o || !['home', 'stand', 'song', 'level'].includes(state)) return; playBuf(b, true, o); heard = o; } catch (e) { console.error(e); }
 }
 function playBuf(buf, loop, o) {
   stopBuf(); src = ac.createBufferSource(); src.buffer = buf; const a = ac.createGain(); a.gain.value = loop ? 0.55 : 1; src.connect(a).connect(gain);
-  if (loop) { src.loop = true; if (!o.pre) src.loopStart = LEAD_IN; src.loopEnd = buf.duration; src.start(0, o.pre ? Math.min(40, buf.duration * 0.3) : LEAD_IN); return; }
+  if (loop) { src.loop = true; src.start(0, Math.min(40, buf.duration * 0.3)); return; }
   startAt = ac.currentTime + 0.15; src.start(startAt + (o?.pre || 0));
   if (o?.cut) { const t = startAt + o.pre + o.cut; a.gain.setValueAtTime(1, t - 3); a.gain.linearRampToValueAtTime(0, t); }
 }
@@ -128,13 +128,13 @@ function go(s) {
   const was = state;
   state = s; stateT = performance.now(); menu = null;
   if (s === 'song') { // 한 번에 세 곡씩, 네 번째 자리는 다음 노래들
-    const list = all(), pages = Math.ceil(list.length / 3); if (was !== 'song' && song) page = Math.max(0, Math.floor(list.indexOf(song) / 3)); page %= pages;
+    const list = all(), pages = Math.max(1, Math.ceil(list.length / 3)); if (was !== 'song' && song) page = Math.max(0, Math.floor(list.indexOf(song) / 3)); page %= pages;
     menu = list.slice(page * 3, page * 3 + 3).map((o, lane) => ({ lane, o, text: o.name, color: o.color, f: () => { song = o; go('level'); } }));
     menu.push(pages > 1 ? { lane: 3, text: '다음', color: '#ffffff', f: () => { page++; go('song'); } } : { lane: 3, text: '내 음악 넣기', color: '#7be08a', f: tap => tap ? $('file').click() : resetMenu() });
   }
   if (s === 'level') menu = [0, 1, 3].map((lane, i) => ({ lane, text: LEVELS[i][1], color: YEL, f: () => { level = LEVELS[i][0]; startSong(); } })).concat({ lane: 2, text: '뒤로', color: '#ffffff', f: () => go('song') });
   if (s === 'result') menu = [{ lane: 2, text: '한 번 더', color: YEL, f: startSong }, { lane: 3, text: '다른 노래', color: '#ffffff', f: () => go('song') }];
-  if (s === 'song' && was !== 'song') preview(song || SONGS[0]); if (s === 'level') preview(song);
+  if (s === 'song' && was !== 'song') { const o = song || all()[0]; if (o) preview(o); } if (s === 'level') preview(song);
   if (s === 'calib') startCalib();
   if (menu) resetMenu();
 }
@@ -386,7 +386,7 @@ let finder = null, queued = false, busy = false; // queued: 목록에서 고른 
 const say = t => { $('msg').textContent = t; };
 const mode = { body: store.get('mode') || 'sit', level: store.get('level') || 'easy', n: store.get('players') || '1' };
 function drawList() {
-  $('songs').replaceChildren(...SONGS.concat(fam, famWait ? { wait: true } : [], my || { add: true }).map(o => {
+  $('songs').replaceChildren(...fam.concat(famWait ? { wait: true } : [], my || { add: true }).map(o => {
     const b = document.createElement('button'), n = document.createElement('b'); b.style.setProperty('--c', o.color || '#7be08a'); n.textContent = o.add ? '내 음악 넣기' : o.wait ? '노래 가져오는 중' : o.name; b.append(n); b.disabled = busy || !!o.wait;
     b.addEventListener('click', () => o.add ? $('file').click() : begin(o)); return b;
   }));
@@ -400,7 +400,7 @@ mine.unlock().then(ok => { open = ok; if (!ok) { $('start').hidden = true; $('in
 $('home').addEventListener('click', () => {
   if (!open) return;
   ac ||= new AudioContext({ latencyHint: 'interactive' }); if (!gain) { gain = ac.createGain(); gain.connect(ac.destination); } ac.resume();
-  $('home').hidden = true; $('list').hidden = false; drawList(); $('songs').firstChild.focus({ preventScroll: true });
+  $('home').hidden = true; $('list').hidden = false; drawList(); $('songs').firstChild?.focus({ preventScroll: true });
   const show = () => { if (!$('list').hidden) drawList(); else if (state === 'song') go('song'); };
   mine.load().then(f => f && mine.makeSong(f, ac)).then(m => { if (m && !my) { my = m; show(); } }).catch(() => {});
   famWait = true; mine.family().then(l => { fam = l; }).catch(e => { console.error(e); say('가족 노래를 가져오지 못했어요. 인터넷을 확인하고 다시 열어 주세요.'); }).finally(() => { famWait = false; show(); });
@@ -417,7 +417,6 @@ async function begin(o) {
     }
     wake(); await document.fonts.load('40px Jua', '가').catch(() => {}); $('list').hidden = true; resize();
     if (sit) startSong(); else { queued = true; go('stand'); }
-    SONGS.forEach(s => renderSong(s).catch(() => {}));
   } catch (e) {
     console.error(e); stopBuf(); video.srcObject?.getTracks().forEach(t => t.stop());
     say({ NotAllowedError: '카메라가 막혀 있어요. 주소창 왼쪽 단추에서 카메라를 허용해 주세요.', NotFoundError: '카메라를 찾지 못했어요.', NotReadableError: '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.', Insecure: '이 주소에서는 카메라를 쓸 수 없어요. https 주소로 열어 주세요.' }[e.name] || '몸 인식을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
@@ -446,4 +445,4 @@ if (SIM !== null) {
     onPose(list, now, 16 / 9);
   }, 33);
 }
-window.beat = { mine, get players() { return PS; }, get ac() { return ac; }, get song() { return song; }, get state() { return state; }, get play() { return PS[0].play; }, get res() { return PS[0].res; }, get offset() { return offset; }, get body() { return PS[0].body; }, get limbs() { return PS[0].limbs; }, get calib() { return calib; }, get notes() { return PS[0].notes; }, get playing() { return !!src; }, get heard() { return heard?.id; }, go, onPose, SONGS, chart, renderSong };
+window.beat = { mine, get players() { return PS; }, get ac() { return ac; }, get song() { return song; }, get state() { return state; }, get play() { return PS[0].play; }, get res() { return PS[0].res; }, get offset() { return offset; }, get body() { return PS[0].body; }, get limbs() { return PS[0].limbs; }, get calib() { return calib; }, get notes() { return PS[0].notes; }, get playing() { return !!src; }, get heard() { return heard?.id; }, go, onPose, chart };
