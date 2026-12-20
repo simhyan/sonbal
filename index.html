@@ -23,15 +23,16 @@ button{font:inherit;font-size:min(9vh,30px);border:0;border-radius:16px;padding:
 h2{margin:0;font-weight:400;font-size:min(9vh,40px);line-height:1.1;color:#ffd23e}
 .opts{display:flex;flex-wrap:wrap;gap:8px 20px}.opts span{display:flex;border-radius:12px;overflow:hidden;background:#24396b}
 .opts button{font-size:18px;min-height:44px;padding:.3em .8em;border-radius:0;background:none;color:#dfe6f7}.opts button[aria-pressed=true]{background:#fff;color:#10224a}
-#songs{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:150px}
+#songs{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;min-height:150px}
 #songs button{background:var(--c);font-size:min(9vh,34px);padding:.2em .6em;overflow:hidden}#songs b{font-weight:400;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}.foot button{font-size:18px;min-height:44px;background:#24396b;color:#fff;flex:none}.foot button[hidden]{display:none}
 #home{cursor:pointer}
+button[hidden]{display:none}
 button:disabled{background:#5d6d94;color:#dfe6f7}
 button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 #msg{min-height:1.5em;color:#ffc9c0;font-size:min(5vh,18px);margin:0;word-break:keep-all}
 #fig{height:min(72vh,420px);flex:none}
-@media (orientation:portrait){#home{flex-direction:column;gap:3vh}#fig{height:34vh}h1{font-size:18vw}#home p,#msg{font-size:18px}button{font-size:24px}}
+@media (orientation:portrait){#songs{grid-template-columns:1fr 1fr}#home{flex-direction:column;gap:3vh}#fig{height:34vh}h1{font-size:18vw}#home p,#msg{font-size:18px}button{font-size:24px}}
 </style></head><body>
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="cv"></canvas>
@@ -45,7 +46,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
     <g fill="none" stroke-width="9"><circle cx="66" cy="56" r="33" stroke="#ff5b6b"/><circle cx="250" cy="138" r="33" stroke="#37b6ff"/><circle cx="236" cy="316" r="33" stroke="#ffd23e"/></g>
   </svg>
   <div><h1>손발박자</h1>
-  <p>노래에 맞춰 굴러오는 공을 손과 발로 쳐요.</p>
+  <p id="intro">노래에 맞춰 굴러오는 공을 손과 발로 쳐요.</p>
   <button id="start">눌러서 시작</button></div>
 </div>
 <div id="list" hidden>
@@ -54,5 +55,5 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
   <div id="songs"></div>
   <div class="foot"><div id="msg" role="status"></div><button id="more" hidden>다른 음악 넣기</button></div>
 </div>
-<script type="module" src="game.js?v=040"></script>
+<script type="module" src="game.js?v=050"></script>
 </body></html>

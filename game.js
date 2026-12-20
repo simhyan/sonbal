@@ -1,6 +1,6 @@
-import { SONGS, LEAD_IN, renderSong, chart } from './song.js?v=040';
-import * as mine from './mymusic.js?v=040';
-import { loadPose, openCamera, track } from './pose.js?v=040';
+import { SONGS, LEAD_IN, renderSong, chart } from './song.js?v=050';
+import * as mine from './mymusic.js?v=050';
+import { loadPose, openCamera, track } from './pose.js?v=050';
 
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), video = $('cam');
 const Q = new URLSearchParams(location.search), SIM = Q.has('sim') ? +Q.get('sim') || 0 : null; // ?sim=0.2 : 카메라 없이 가짜 몸으로 시험
@@ -40,7 +40,8 @@ function acAt(perf) {
   return base + (perf - now) / 1000;
 }
 const songAt = perf => acAt(perf) - startAt;
-let heard = null, my = null; // my: 내가 넣은 음악
+let heard = null, my = null, fam = null, famWait = false; // my: 내가 넣은 음악, fam: 담아 둔 가족 노래
+const extra = () => song && (song === my || song === fam) ? song : my || fam;
 async function preview(o) { // 고르는 동안 노래를 들려준다
   if (heard === o && src) return; heard = o;
   try { const b = o.buffer || await renderSong(o); if (heard !== o || !['home', 'stand', 'song', 'level'].includes(state)) return; playBuf(b, true, o); heard = o; } catch (e) { console.error(e); }
@@ -106,7 +107,7 @@ let state = 'home', stateT = 0, song = null, level = 'easy', notes = [], play = 
 const fx = []; // 터지는 조각과 글자
 function go(s) {
   state = s; stateT = performance.now(); menu = null;
-  if (s === 'song') menu = SONGS.map((o, i) => ({ lane: i, text: o.name, color: o.color, f: () => { song = o; go('level'); } })).concat({ lane: 3, text: my ? my.name : '내 음악 넣기', color: '#7be08a', f: tap => { if (my) { song = my; go('level'); } else if (tap) $('file').click(); else menu.forEach(m => { m.hold = 0; m.armed = false; }); } });
+  if (s === 'song') menu = SONGS.map((o, i) => ({ lane: i, text: o.name, color: o.color, f: () => { song = o; go('level'); } })).concat({ lane: 3, text: extra() ? extra().name : '내 음악 넣기', color: '#7be08a', f: tap => { if (extra()) { song = extra(); go('level'); } else if (tap) $('file').click(); else menu.forEach(m => { m.hold = 0; m.armed = false; }); } });
   if (s === 'level') menu = [0, 1, 3].map((lane, i) => ({ lane, text: LEVELS[i][1], color: YEL, f: () => { level = LEVELS[i][0]; startSong(); } })).concat({ lane: 2, text: '뒤로', color: '#ffffff', f: () => go('song') });
   if (s === 'result') menu = [{ lane: 2, text: '한 번 더', color: YEL, f: startSong }, { lane: 3, text: '다른 노래', color: '#ffffff', f: () => go('song') }];
   if (s === 'song') preview(song || SONGS[0]); if (s === 'level') preview(song);
@@ -188,7 +189,7 @@ function updateMenu(dt) {
   const cur = menu; let chosen = null;
   for (const m of cur) {
     const L = LANES[m.lane], on = body.on && [0, 1].some(j => limbs[j] && limbs[j].v > 0.35 && Math.hypot(limbs[j].x - L.x, limbs[j].y - L.y) < R * 1.1);
-    if (!on) { m.armed = true; m.hold = Math.max(0, m.hold - dt * 2); } else if (m.armed) { m.hold += dt / 1.2; if (state === 'song' && m.hold > 0.25) { const o = SONGS[m.lane] || my; if (o) preview(o); } if (m.hold >= 1) chosen = m; }
+    if (!on) { m.armed = true; m.hold = Math.max(0, m.hold - dt * 2); } else if (m.armed) { m.hold += dt / 1.2; if (state === 'song' && m.hold > 0.25) { const o = SONGS[m.lane] || extra(); if (o) preview(o); } if (m.hold >= 1) chosen = m; }
   }
   if (chosen) { ding(880, 0.2); chosen.f(); }
 }
@@ -343,8 +344,8 @@ let queued = false, busy = false; // queued: 목록에서 고른 노래가 기�
 const say = t => { $('msg').textContent = t; };
 const mode = { body: store.get('mode') || 'sit', level: store.get('level') || 'easy' };
 function drawList() {
-  $('songs').replaceChildren(...SONGS.concat(my || { add: true }).map(o => {
-    const b = document.createElement('button'), n = document.createElement('b'); b.style.setProperty('--c', o.color || '#7be08a'); n.textContent = o.add ? '내 음악 넣기' : o.name; b.append(n); b.disabled = busy;
+  $('songs').replaceChildren(...SONGS.concat(fam || (famWait ? { wait: true } : []), my || { add: true }).map(o => {
+    const b = document.createElement('button'), n = document.createElement('b'); b.style.setProperty('--c', o === fam ? '#c59bff' : o.color || '#7be08a'); n.textContent = o.add ? '내 음악 넣기' : o.wait ? '노래 가져오는 중' : o.name; b.append(n); b.disabled = busy || !!o.wait;
     b.addEventListener('click', () => o.add ? $('file').click() : begin(o)); return b;
   }));
   $('more').hidden = !my; $('more').disabled = busy;
@@ -352,10 +353,16 @@ function drawList() {
 }
 for (const b of document.querySelectorAll('[data-k]')) b.addEventListener('click', () => { mode[b.dataset.k] = b.dataset.v; store.set(b.dataset.k === 'body' ? 'mode' : 'level', b.dataset.v); drawList(); });
 $('more').addEventListener('click', () => $('file').click());
+let open = false;
+mine.unlock().then(ok => { open = ok; if (!ok) { $('start').hidden = true; $('intro').textContent = '가족만 쓰는 게임이에요. 받은 가족 링크로 열어 주세요.'; } });
 $('home').addEventListener('click', () => {
+  if (!open) return;
   ac ||= new AudioContext({ latencyHint: 'interactive' }); if (!gain) { gain = ac.createGain(); gain.connect(ac.destination); } ac.resume();
   $('home').hidden = true; $('list').hidden = false; drawList(); $('songs').firstChild.focus({ preventScroll: true });
-  if (!my) mine.load().catch(() => null).then(f => f || mine.builtin()).then(f => f && mine.makeSong(f, ac)).then(m => { if (m && !my) { my = m; if (!$('list').hidden) drawList(); else if (state === 'song') go('song'); } }).catch(() => {});
+  const show = () => { if (!$('list').hidden) drawList(); else if (state === 'song') go('song'); };
+  mine.load().then(f => f && mine.makeSong(f, ac)).then(m => { if (m && !my) { my = m; show(); } }).catch(() => {});
+  famWait = true; mine.builtin().then(f => f && mine.makeSong(f, ac)).then(m => { if (m) { m.id = 'fam_' + m.name; fam = m; } }).catch(e => { console.error(e); say('가족 노래를 가져오지 못했어요. 인터넷을 확인하고 다시 열어 주세요.'); }).finally(() => { famWait = false; show(); });
+  drawList();
 });
 async function begin(o) {
   if (busy) return; busy = true; song = o; level = mode.level; setSit(mode.body === 'sit'); drawList(); ac.resume(); preview(o);

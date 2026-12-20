@@ -48,5 +48,23 @@ export async function makeSong(file, ac) {
 const db = () => new Promise((y, n) => { const r = indexedDB.open('sonbal', 1); r.onupgradeneeded = () => r.result.createObjectStore('m'); r.onsuccess = () => y(r.result); r.onerror = () => n(r.error); });
 export async function save(file) { const d = await db(); await new Promise((y, n) => { const t = d.transaction('m', 'readwrite'); t.objectStore('m').put(file, 'last'); t.oncomplete = y; t.onerror = () => n(t.error); }); d.close(); }
 export async function load() { const d = await db(); const f = await new Promise((y, n) => { const q = d.transaction('m').objectStore('m').get('last'); q.onsuccess = () => y(q.result); q.onerror = () => n(q.error); }); d.close(); return f; }
-// 따로 넣은 파일이 없으면 폴더에 담아 둔 노래를 쓴다(집에서만 쓰는 파일이라 인터넷에 올릴 때는 빼야 한다)
-export async function builtin() { if (!['localhost', '127.0.0.1'].includes(location.hostname)) return null; const r = await fetch(encodeURI('내음악/neon.mp3')); return r.ok ? new File([await r.blob()], 'NEON.mp3') : null; }
+// ── 가족 링크 ── 주소의 # 뒤에 열쇠가 있다(# 뒤는 서버로 가지 않는다). 한 번 열면 이 브라우저가 기억한다.
+// family.bin은 그 열쇠로만 풀리는 잠긴 노래. 열쇠는 이 저장소에 절대 넣지 않는다.
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname) && !new URLSearchParams(location.search).has('lock'), CHECK = '33217eecceab3e7b5f574649a36f51e10dbebdb7594fea71076efa4d11095917';
+const bytes = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+let key = null;
+export async function unlock() {
+  if (LOCAL) return true; let kept = null; try { kept = localStorage.getItem('familyKey'); } catch {}
+  for (const k of [location.hash.slice(1), kept]) {
+    if (!k) continue;
+    try { const b = bytes(k), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join(''); if (h !== CHECK) continue; key = b; try { localStorage.setItem('familyKey', k); } catch {} return true; } catch {}
+  }
+  return false;
+}
+export async function builtin() {
+  if (LOCAL) { const r = await fetch(encodeURI('내음악/neon.mp3')); return r.ok ? new File([await r.blob()], 'NEON.mp3') : null; }
+  if (!key) return null; const r = await fetch('family.bin?v=1'); if (!r.ok) throw new Error('family ' + r.status);
+  const d = await r.arrayBuffer(), k = await crypto.subtle.importKey('raw', key, 'AES-CBC', false, ['decrypt']);
+  const p = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: d.slice(0, 16) }, k, d.slice(16))), t = new TextDecoder(), n = p[7];
+  if (t.decode(p.subarray(0, 7)) !== 'SONBAL1') throw new Error('family key'); return new File([p.subarray(8 + n)], t.decode(p.subarray(8, 8 + n)) + '.mp3');
+}
