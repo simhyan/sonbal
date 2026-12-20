@@ -1,7 +1,7 @@
-import { LEAD_IN, chart } from './song.js?v=086';
-import * as mine from './mymusic.js?v=086';
-import { makeTennis } from './tennis.js?v=086';
-import { loadPose, openCamera, track, setCount } from './pose.js?v=086';
+import { LEAD_IN, chart } from './song.js?v=087';
+import * as mine from './mymusic.js?v=087';
+import { makeTennis } from './tennis.js?v=087';
+import { loadPose, openCamera, track, setCount } from './pose.js?v=087';
 
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), video = $('cam');
 const Q = new URLSearchParams(location.search), SIM = Q.has('sim') ? +Q.get('sim') || 0 : null; // ?sim=0.2 : 카메라 없이 가짜 몸으로 시험
@@ -267,7 +267,7 @@ async function startSong() {
       const by = new Map(), gap = { easy: 1.2, normal: 0.85, hard: 0.6 }[level]; let last = -9; for (const n of notes) by.set(n.t, (by.get(n.t) || []).concat(n.lane));
       notes = [...by].filter(([t]) => t - last > gap - 0.03 && (last = t)).map(([t, lanes]) => ({ t, lane: lanes[0], lanes, pair: null }));
     }
-    each(() => { P.bones = null; P.inside.forEach(i => { i.in = false; }); P.notes = notes.map(n => ({ ...n, done: null, best: null })); P.play = { score: 0, combo: 0, max: 0, n: { perfect: 0, good: 0, ok: 0, miss: 0 }, errs: [], got: [0, 0, 0, 0] }; P.touch = null; P.inside.forEach(i => { i.s = i.out = -9; }); }); if (tennis) TN.start(PS.length, level); go('play'); playBuf(buf, false, song);
+    each(() => { P.bones = null; P.inside.forEach(i => { i.in = false; }); P.notes = notes.map(n => ({ ...n, done: null, best: null })); P.play = { score: 0, combo: 0, max: 0, n: { perfect: 0, good: 0, ok: 0, miss: 0 }, errs: [], got: [0, 0, 0, 0] }; P.touch = null; P.inside.forEach(i => { i.s = i.out = -9; }); }); if (tennis) TN.start(PS.length, level); go('play'); playBuf(buf, false, song); if (tennis) src.loop = true; // 시합이 노래보다 길어지면 노래를 이어서
   } catch (e) { console.error(e); loading = '노래를 가져오지 못했어요'; setTimeout(() => { if (state === 'wait') go('song'); }, 2200); }
 }
 const WORD = { perfect: ['최고!', 1000], good: ['좋아!', 700], ok: ['아슬아슬!', 400] };
@@ -459,7 +459,7 @@ function tick(now) {
   if (state === 'stand') { standOk = PS.every(p => p.body.full) ? standOk + dt : 0; if (standOk > 1.5) { standOk = 0; ready(); } }
   if (state === 'result') updateNext(dt);
   if (state === 'calib') updateCalib();
-  if (state === 'play') { each(updatePlay); if (tennis) TN.update(songAt(performance.now()), dt, LEAD_IN, offset); if (tennis && TN.over || songAt(performance.now()) > song.len + Math.min(offset, 0.5)) finish(); }
+  if (state === 'play') { each(updatePlay); if (tennis) TN.update(songAt(performance.now()), dt, LEAD_IN, offset); if (tennis ? TN.over : songAt(performance.now()) > song.len + Math.min(offset, 0.5)) finish(); }
   each(() => { g.save(); g.beginPath(); g.rect(P.x0, 0, P.w, H); g.clip(); if (!rallying()) drawCamera(); drawPlayer(now); g.restore(); });
   if (duo()) { g.fillStyle = '#fff'; g.fillRect(W / 2 - H * 0.004, 0, H * 0.008, H); }
   drawOver(now, dt);
@@ -507,7 +507,7 @@ function drawOver(now, dt) { // 화면 전체에 한 번만
   else if (state === 'play') {
     const s = songAt(performance.now()); drawFx(dt);
     if (s < LEAD_IN) text(tennis ? '공이 오면 손을 휘둘러요!' : bubble ? '방울을 터뜨려요! 숫자가 점수예요' : motion ? '그림이 네모에 들어오면 따라 해요!' : '공이 동그라미에 들어오면 쳐요!', mid, H * (motion ? 0.17 : tennis ? 0.24 : bubble ? 0.8 : 0.94), H * 0.07, '#fff', 'center', all);
-    g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, H - H * 0.014, W, H * 0.014); g.fillStyle = song.color; g.fillRect(0, H - H * 0.014, W * clamp(s / song.len, 0, 1), H * 0.014);
+    if (!tennis) { g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, H - H * 0.014, W, H * 0.014); g.fillStyle = song.color; g.fillRect(0, H - H * 0.014, W * clamp(s / song.len, 0, 1), H * 0.014); }
     const c = Math.ceil((LEAD_IN - s) / song.beat); if (c >= 1 && c <= 4) text(String(5 - c), mid, H * 0.42, H * 0.3, YEL);
     text('그만', W * 0.98, H * 0.06, H * 0.055, '#fff', 'right');
   }
@@ -546,7 +546,13 @@ $('back').addEventListener('click', () => { if (state !== 'song') return; stopBu
 // ── 첫 화면: 누르면 음악 목록, 노래를 누르면 카메라를 켜고 바로 시작 ──
 let finder = false, queued = false, busy = false; // queued: 목록에서 고른 노래가 기다리는 중
 const say = t => { $('msg').textContent = t; };
-const mode = { body: store.get('mode') || 'sit', level: store.get('level') || 'easy', n: store.get('players') || '1', play: store.get('play') || 'move' };
+const mode = { body: store.get('mode') || 'sit', level: store.get('level') || 'easy', n: store.get('players') || '1', play: store.get('play') || 'move', cam: store.get('cam') || 'front', zoom: store.get('zoom') || '1' };
+let opened = ''; // 지금 열린 카메라 설정
+async function camera() {
+  const want = mode.cam + mode.zoom; if (video.srcObject?.active && opened === want) return null;
+  opened = ''; const r = await openCamera(video, { back: mode.cam === 'back', zoom: +mode.zoom }); opened = want; each(() => { P.view = null; P.body.on = false; }); return r;
+}
+const camSay = r => +mode.zoom === 1 ? `${mode.cam === 'back' ? '뒤' : '앞'} 카메라로 찍어요` : r.got < 1 ? (r.got > +mode.zoom + 0.02 ? `이 카메라는 ${r.got.toFixed(1)}배가 가장 넓어요` : `${r.got.toFixed(1)}배로 넓게 찍어요`) : r.other ? '넓은 카메라로 바꿨어요' : `이 카메라는 더 넓게 못 찍어요.${mode.cam === 'front' ? ' 뒤 카메라도 해 보세요.' : ''}`;
 function drawList() {
   $('songs').replaceChildren(...fam.concat(famWait ? { wait: true } : [], my || { add: true }).map(o => {
     const b = document.createElement('button'), n = document.createElement('b'); b.style.setProperty('--c', o.color || '#7be08a'); n.textContent = o.add ? '내 음악 넣기' : o.wait ? '노래 가져오는 중' : o.name; b.append(n); b.disabled = busy || !!o.wait;
@@ -555,7 +561,13 @@ function drawList() {
   $('rand').disabled = busy || !all().length; $('more').hidden = !my; $('more').disabled = busy;
   for (const b of document.querySelectorAll('[data-k]')) { b.setAttribute('aria-pressed', mode[b.dataset.k] === b.dataset.v); b.disabled = busy; }
 }
-for (const b of document.querySelectorAll('[data-k]')) b.addEventListener('click', () => { mode[b.dataset.k] = b.dataset.v; store.set({ body: 'mode', level: 'level', n: 'players', play: 'play' }[b.dataset.k], b.dataset.v); drawList(); });
+for (const b of document.querySelectorAll('[data-k]')) b.addEventListener('click', () => { mode[b.dataset.k] = b.dataset.v; store.set({ body: 'mode', level: 'level', n: 'players', play: 'play', cam: 'cam', zoom: 'zoom' }[b.dataset.k], b.dataset.v); drawList(); if (['cam', 'zoom'].includes(b.dataset.k)) tryCamera(); });
+async function tryCamera() { // 누르면 바로 바꿔 보고 되는지 알려 준다
+  if (busy || SIM !== null && !window.simCam) return; busy = true; drawList(); say('카메라를 바꾸고 있어요');
+  try { const r = await camera(); say(r ? camSay(r) : ''); } catch (e) { console.error(e); say(camError(e) || '카메라를 바꾸지 못했어요'); }
+  busy = false; drawList();
+}
+const camError = e => ({ NotAllowedError: '카메라가 막혀 있어요. 주소창 왼쪽 단추에서 카메라를 허용해 주세요.', NotFoundError: '카메라를 찾지 못했어요.', NotReadableError: '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.', Insecure: '이 주소에서는 카메라를 쓸 수 없어요. https 주소로 열어 주세요.' })[e.name];
 $('rand').addEventListener('click', () => { if (busy || !all().length) return; shuffle = true; begin(draw1()); });
 $('more').addEventListener('click', () => $('file').click());
 let open = false;
@@ -575,14 +587,14 @@ async function begin(o) {
     if (SIM === null) {
       const full = (async () => { try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch {} })();
       await Promise.race([full, new Promise(r => setTimeout(r, 1000))]); // 답이 없는 브라우저에서도 멈추지 않게
-      if (!video.srcObject?.active) { say('카메라를 켜고 있어요'); await openCamera(video); }
+      if (!video.srcObject?.active || opened !== mode.cam + mode.zoom) { say('카메라를 켜고 있어요'); await camera(); }
       if (!finder) { say('거의 다 됐어요. 처음에는 조금 걸려요.'); await loadPose(PS.length); finder = true; track(video, onPose); } else await setCount(PS.length);
     }
     wake(); await document.fonts.load('40px Jua', '가').catch(() => {}); $('list').hidden = true; resize();
     if (sit) startSong(); else { queued = true; go('stand'); }
   } catch (e) {
     console.error(e); stopBuf(); video.srcObject?.getTracks().forEach(t => t.stop());
-    say({ NotAllowedError: '카메라가 막혀 있어요. 주소창 왼쪽 단추에서 카메라를 허용해 주세요.', NotFoundError: '카메라를 찾지 못했어요.', NotReadableError: '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.', Insecure: '이 주소에서는 카메라를 쓸 수 없어요. https 주소로 열어 주세요.' }[e.name] || '몸 인식을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+    say(camError(e) || '몸 인식을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
   }
   busy = false; if (!$('list').hidden) drawList();
 }
@@ -613,4 +625,4 @@ if (SIM !== null) {
     onPose(list, now, 16 / 9);
   }, 33);
 }
-window.beat = { mine, get players() { return PS; }, get ac() { return ac; }, get song() { return song; }, get state() { return state; }, get play() { return PS[0].play; }, get res() { return PS[0].res; }, get offset() { return offset; }, get body() { return PS[0].body; }, get limbs() { return PS[0].limbs; }, get calib() { return calib; }, get notes() { return PS[0].notes; }, get playing() { return !!src; }, TN, get bubble() { return bubble; }, bubbleAt, get now() { return songAt(performance.now()); }, get next() { return upNext?.name; }, get shuffle() { return shuffle; }, get heard() { return heard?.id; }, go, onPose, chart };
+window.beat = { mine, openCamera, get players() { return PS; }, get ac() { return ac; }, get song() { return song; }, get state() { return state; }, get play() { return PS[0].play; }, get res() { return PS[0].res; }, get offset() { return offset; }, get body() { return PS[0].body; }, get limbs() { return PS[0].limbs; }, get calib() { return calib; }, get notes() { return PS[0].notes; }, get playing() { return !!src; }, TN, get bubble() { return bubble; }, bubbleAt, get now() { return songAt(performance.now()); }, get next() { return upNext?.name; }, get shuffle() { return shuffle; }, get heard() { return heard?.id; }, go, onPose, chart };

@@ -1,5 +1,5 @@
 // 내 음악 파일: 이 기기 안에서만 읽고, 박자를 찾아 표적을 만든다. 어디로도 보내지 않는다.
-const MAX = 120; // 한 판은 2분까지만
+const MAX = 600, SHORT = 130; // 노래를 끝까지 쓴다(10분까지). 2분 남짓보다 짧은 노래는 한 번 더 이어 붙인다
 export async function analyze(buf) {
   const len = Math.min(buf.duration, MAX), rate = 22050, hop = 0.01, N = Math.floor(len / hop);
   const band = async (type, f) => { // 낮은 소리와 높은 소리를 나눠 크기 변화를 본다
@@ -45,8 +45,14 @@ export async function analyze(buf) {
 }
 export async function makeSong(file, ac) {
   const buffer = await ac.decodeAudioData(await file.arrayBuffer()); if (buffer.duration < 15) throw Object.assign(new Error('short'), { name: 'TooShort' });
-  const a = await analyze(buffer), name = file.name.replace(/\.[^.]+$/, '').slice(0, 14);
-  return { id: 'my_' + name, name, color: '#7be08a', buffer, pre: 3, beat: 0.75, len: a.dur + 3 + (buffer.duration > MAX ? 0.2 : 1), cut: buffer.duration > MAX ? MAX : 0, ...a };
+  let a = await analyze(buffer), buf = buffer; const name = file.name.replace(/\.[^.]+$/, '').slice(0, 14);
+  if (buffer.duration < SHORT) {
+    const n = buffer.length, D = buffer.duration, one = a; buf = ac.createBuffer(buffer.numberOfChannels, n * 2, buffer.sampleRate);
+    for (let c = 0; c < buffer.numberOfChannels; c++) { const d = buffer.getChannelData(c); buf.copyToChannel(d, c, 0); buf.copyToChannel(d, c, n); }
+    const first = one.beats.slice(0, one.beats.length - ((one.beats.length - one.down) % 4)); // 네 박 묶음이 끝난 데서 이어야 첫 박이 어긋나지 않는다
+    a = { ...one, beats: first.concat(one.beats.slice(one.down).map(t => t + D)), dur: D * 2, loud: (x, y) => x >= D ? one.loud(x - D, y - D) : y > D + 0.5 ? null : one.loud(x, y) };
+  }
+  return { id: 'my_' + name, name, color: '#7be08a', buffer: buf, pre: 3, beat: 0.75, len: a.dur + 3 + (buffer.duration > MAX ? 0.2 : 1), cut: buffer.duration > MAX ? MAX : 0, ...a };
 }
 // 마지막에 넣은 음악은 이 브라우저에 남겨 둔다
 const db = () => new Promise((y, n) => { const r = indexedDB.open('sonbal', 1); r.onupgradeneeded = () => r.result.createObjectStore('m'); r.onsuccess = () => y(r.result); r.onerror = () => n(r.error); });

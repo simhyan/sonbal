@@ -24,16 +24,16 @@ button{font:inherit;font-size:min(9vh,30px);border:0;border-radius:16px;padding:
 h2{margin:0;font-weight:400;font-size:min(9vh,40px);line-height:1.1;color:#ffd23e}
 .opts{display:flex;flex-wrap:wrap;gap:8px 14px}.opts span{display:flex;border-radius:12px;overflow:hidden;background:#24396b}
 .opts button{font-size:18px;min-height:44px;padding:.3em .7em;border-radius:0;background:none;color:#dfe6f7}.opts button[aria-pressed=true]{background:#fff;color:#10224a}
-#songs{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(44px,1fr);gap:9px;min-height:150px}
-#songs button{background:var(--c);font-size:min(6.6vh,28px);min-height:44px;padding:.1em .4em;overflow:hidden}#songs b{font-weight:400;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.foot{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:24px}.foot button{font-size:18px;min-height:44px;background:#24396b;color:#fff;flex:none}.foot button[hidden]{display:none}
+#songs{flex:1 0 auto;display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:minmax(44px,1fr);gap:9px;min-height:150px}
+#songs button{background:var(--c);font-size:min(5.4vh,26px);min-height:44px;padding:.1em .2em;overflow:hidden}#songs b{font-weight:400;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foot{flex:none;display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:24px}#more{font-size:18px;min-height:44px;background:#24396b;color:#fff;flex:none}.foot .opts{flex:none}.foot #msg{flex:1;min-height:0}.foot button[hidden]{display:none}
 #home{cursor:pointer}
 button[hidden]{display:none}
 button:disabled{background:#5d6d94;color:#dfe6f7}
 button:focus-visible{outline:4px solid #fff;outline-offset:3px}
-#msg{min-height:1.5em;color:#ffc9c0;font-size:min(5vh,18px);margin:0;word-break:keep-all}
+#msg{min-height:1.5em;color:#ffc9c0;line-height:1.2;font-size:min(4.6vh,18px);margin:0;word-break:keep-all}
 #fig{height:min(72vh,420px);flex:none}
-@media (orientation:portrait){.head{flex-wrap:wrap;gap:10px}.head .opts{order:3;width:100%}h2{font-size:26px;white-space:nowrap}#rand{font-size:20px}#songs{grid-template-columns:1fr 1fr}#home{flex-direction:column;gap:3vh}#fig{height:34vh}h1{font-size:18vw}#home p,#msg{font-size:18px}button{font-size:24px}}
+@media (orientation:portrait){.foot{flex-wrap:wrap}.head{flex-wrap:wrap;gap:10px}.head .opts{order:3;width:100%}h2{font-size:26px;white-space:nowrap}#rand{font-size:20px}#songs{grid-template-columns:1fr 1fr}#home{flex-direction:column;gap:3vh}#fig{height:34vh}h1{font-size:18vw}#home p,#msg{font-size:18px}button{font-size:24px}}
 </style></head><body>
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="cv"></canvas>
@@ -54,7 +54,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
   <div class="head"><h2>노래를 골라요</h2><div class="opts"><span role="group" aria-label="놀이 고르기"><button data-k="play" data-v="move">동작 따라 하기</button><button data-k="play" data-v="ball">공 치기</button><button data-k="play" data-v="bubble">방울 터뜨리기</button><button data-k="play" data-v="tennis">테니스</button></span></div><button id="rand">랜덤으로 계속</button></div>
   <div class="opts"><span role="group" aria-label="사람 수"><button data-k="n" data-v="1">혼자</button><button data-k="n" data-v="2">둘이</button></span><span role="group" aria-label="하는 방법"><button data-k="body" data-v="sit">앉아서 손만</button><button data-k="body" data-v="stand">서서 손발로</button></span><span role="group" aria-label="난이도"><button data-k="level" data-v="easy">쉬움</button><button data-k="level" data-v="normal">보통</button><button data-k="level" data-v="hard">어려움</button></span></div>
   <div id="songs"></div>
-  <div class="foot"><div id="msg" role="status"></div><button id="more" hidden>다른 음악 넣기</button></div>
+  <div class="foot"><div class="opts"><span role="group" aria-label="카메라"><button data-k="cam" data-v="front">앞 카메라</button><button data-k="cam" data-v="back">뒤 카메라</button></span><span role="group" aria-label="카메라 배율"><button data-k="zoom" data-v="1">1배</button><button data-k="zoom" data-v="0.8">0.8배</button><button data-k="zoom" data-v="0.6">0.6배</button></span></div><div id="msg" role="status"></div><button id="more" hidden>다른 음악 넣기</button></div>
 </div>
-<script type="module" src="game.js?v=086"></script>
+<script type="module" src="game.js?v=087"></script>
 </body></html>

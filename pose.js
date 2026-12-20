@@ -19,10 +19,25 @@ async function watch(ms) { // 처음 10장은 준비라 빼고, 30장의 가운�
   const m = cost.slice(10).sort((a, b) => a - b)[15]; if (m <= SLOW * (count > 1 ? 1.4 : 1)) { cost.push(m); return; }
   swapping = true; name = 'lite'; try { const old = lm, next = await make(); if (next) { lm = next; old.close(); } try { localStorage.setItem(KEY, 'lite'); } catch {} } catch (e) { console.error(e); name = 'full'; } cost = []; swapping = false;
 }
-export async function openCamera(video) {
+// 카메라 열기. back: 뒤 카메라, zoom: 1·0.8·0.6. 넓게는 기기가 되는 데까지만 된다. 실제로 된 배율을 돌려준다(모르면 wide만)
+const PHONE = /Android|iPhone|iPad/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform);
+export async function openCamera(video, { back = false, zoom = 1 } = {}) {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('insecure'), { name: 'Insecure' });
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60, min: 15 } } });
-  video.srcObject = stream; await video.play();
+  const wide = zoom < 1, face = back ? 'environment' : 'user', stop = s => s?.getTracks().forEach(t => t.stop());
+  // 넓게 찍을 때 휴대폰은 위아래가 잘리지 않는 4:3으로 받는다
+  const ask = id => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : { facingMode: face }), width: { ideal: 1280 }, height: { ideal: wide && PHONE ? 960 : 720 }, frameRate: { ideal: wide ? 30 : 60, min: 15 } } });
+  const range = s => { try { return s.getVideoTracks()[0].getCapabilities?.().zoom || null; } catch { return null; } };
+  const set = async (s, z) => { try { await s.getVideoTracks()[0].applyConstraints({ advanced: [{ zoom: z }] }); return true; } catch { return false; } };
+  stop(video.srcObject); video.srcObject = null;
+  let s = await ask(), r = range(s), got = 1, other = false;
+  if (wide && !(r && r.min < 1)) { // 같은 쪽에 더 넓은 카메라가 따로 있으면 그것으로
+    const now = s.getVideoTracks()[0].getSettings().deviceId, side = back ? /back|rear|environment|후면|뒤/i : /front|user|전면|앞/i;
+    const list = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === 'videoinput' && d.deviceId && d.deviceId !== now && side.test(d.label) && !/tele|망원|depth|true|desk/i.test(d.label));
+    const pick = list.find(d => /ultra|초광각/i.test(d.label)) || (/Android/i.test(navigator.userAgent) ? list[0] : null);
+    if (pick) { stop(s); try { s = await ask(pick.deviceId); other = true; r = range(s); } catch { s = await ask(); r = range(s); } }
+  }
+  if (r && r.min < 1) { const z = Math.max(r.min, zoom); if (await set(s, z)) got = z; }
+  video.srcObject = s; await video.play(); return { got, other };
 }
 // 새 장면마다 cb(사람마다 landmarks 목록, 찍힌 시각 ms). 좌우는 거울처럼 뒤집고, 길이 단위는 화면 높이로 맞춘다.
 export function track(video, cb) {
