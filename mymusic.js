@@ -25,14 +25,18 @@ export async function analyze(buf) {
   const idx = []; for (let i = e; i >= 0; i = from[i]) idx.push(i); idx.reverse();
   // 요즘 노래는 대개 빠르기가 일정하다. 일정한 격자가 거의 똑같이 잘 맞으면 그쪽을 써서 조금씩 미끄러지는 일을 막는다
   const hit = x => { const i = Math.round(x); return i > 0 && i < N - 1 ? Math.max(sm[i - 1], sm[i], sm[i + 1]) : 0; };
-  let g = { v: -1e9 }; for (let p = P * 0.99; p <= P * 1.01; p += 0.01) for (let o = 0; o < p; o += 1) { let v = 0, n = 0; for (let x = o; x < N; x += p) { v += hit(x); n++; } v /= n; if (v > g.v) g = { v, p, o }; }
+  const fit = c => { let g = { v: -1e9 }; for (let p = c * 0.99; p <= c * 1.01; p += 0.01) for (let o = 0; o < p; o += 1) { let v = 0, n = 0; for (let x = o; x < N; x += p) { v += hit(x); n++; } v /= n; if (v > g.v) g = { v, p, o }; } return g; };
+  let g = fit(P), other = null; // 엇박이 많으면 빠르기를 4:3이나 3:2로 잘못 잡는다. 그쪽이 훨씬 잘 맞으면 바꾼다
+  for (const k of [4 / 3, 3 / 4, 3 / 2, 2 / 3]) if (P * k >= 34 && P * k <= 80) { const h = fit(P * k); if (h.v > g.v * 1.2 && (!other || h.v > other.v)) other = h; }
+  if (other) g = other;
   let dv = 0; for (const i of idx) dv += hit(i); dv /= idx.length || 1;
-  const grid = g.v > dv * 0.75; if (grid) { P = g.p; idx.length = 0; for (let x = g.o; x < N; x += g.p) idx.push(Math.round(x)); }
+  const grid = !!other || g.v > dv * 0.75; if (grid) { P = g.p; idx.length = 0; for (let x = g.o; x < N; x += g.p) idx.push(Math.round(x)); }
   // 반 박자 밀린 곳을 잡았는지 본다: 쿵(낮은 소리)과 짝(가운데 소리)이 실제로 더 크게 치고 나오는 쪽이 박자다
   const rise = (x, i) => { let a = 1e9, b = 0; for (let j = Math.max(0, i - 6); j <= i - 1; j++) a = Math.min(a, x[j]); for (let j = i; j <= Math.min(N - 1, i + 5); j++) b = Math.max(b, x[j]); return Math.max(0, b - (a === 1e9 ? 0 : a)); };
   const power = x => { let on = 0, off = 0; for (let k = 0; k + 1 < idx.length; k++) { on += rise(x, idx[k]); off += rise(x, (idx[k] + idx[k + 1]) >> 1); } return (on - off) / (on + off + 1e-9); };
   const pl = power(kick), pm = power(mid); // 쿵 소리가 뚜렷하면 그것만 믿는다(높은 소리는 엇박에 자주 나와 헷갈린다)
-  if (Math.abs(pl) > 0.04 ? pl < 0 : pm < -0.1) { const h = []; for (let k = 0; k + 1 < idx.length; k++) h.push((idx[k] + idx[k + 1]) / 2 | 0); const f = h[0] - Math.round(P); if (f >= 0) h.unshift(f); idx.length = 0; idx.push(...h); }
+  const weak = pl < 0 && pl > -0.15 && pm > 0.15; // 쿵이 약한 노래에서 짝이 뚜렷이 제자리면 옮기지 않는다
+  if (!weak && (Math.abs(pl) > 0.04 ? pl < 0 : pm < -0.1)) { const h = []; for (let k = 0; k + 1 < idx.length; k++) h.push((idx[k] + idx[k + 1]) / 2 | 0); const f = h[0] - Math.round(P); if (f >= 0) h.unshift(f); idx.length = 0; idx.push(...h); }
   // 네 박 가운데 가장 낮은 소리가 센 곳을 첫 박으로
   const dn = [0, 0, 0, 0]; idx.forEach((i, k) => { let m = 0; for (let j = Math.max(0, i - 3); j <= Math.min(N - 1, i + 3); j++) m = Math.max(m, fl[j]); dn[k % 4] += m; }); const down = dn.indexOf(Math.max(...dn));
   const all = new Float32Array(N); for (let i = 0; i < N; i++) all[i] = low[i] + mid[i] + high[i]; const sorted = [...all].sort((a, b) => a - b), med = sorted[N >> 1], top = sorted[Math.floor(N * 0.95)];
@@ -63,7 +67,7 @@ export async function unlock() {
 }
 // 가족 노래: 처음에는 목록만 받고, 노래는 고를 때 하나씩 받는다
 async function opened(name) {
-  const r = await fetch('family/' + name + '?v=4'); if (!r.ok) throw new Error('family ' + r.status);
+  const r = await fetch('family/' + name + '?v=5'); if (!r.ok) throw new Error('family ' + r.status);
   const d = await r.arrayBuffer(), k = await crypto.subtle.importKey('raw', key, 'AES-CBC', false, ['decrypt']);
   const p = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: d.slice(0, 16) }, k, d.slice(16)));
   if (new TextDecoder().decode(p.subarray(0, 7)) !== 'SONBAL2') throw new Error('family key'); return p.slice(7);

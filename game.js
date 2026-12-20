@@ -1,6 +1,6 @@
-import { LEAD_IN, chart } from './song.js?v=082';
-import * as mine from './mymusic.js?v=082';
-import { loadPose, openCamera, track, setCount } from './pose.js?v=082';
+import { LEAD_IN, chart } from './song.js?v=083';
+import * as mine from './mymusic.js?v=083';
+import { loadPose, openCamera, track, setCount } from './pose.js?v=083';
 
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), video = $('cam');
 const Q = new URLSearchParams(location.search), SIM = Q.has('sim') ? +Q.get('sim') || 0 : null; // ?sim=0.2 : 카메라 없이 가짜 몸으로 시험
