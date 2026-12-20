@@ -36,7 +36,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 </style></head><body>
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="cv"></canvas>
-<div id="bar" hidden><button id="add">내 음악 넣기</button><button id="cal">박자 맞추기</button></div>
+<div id="bar" hidden><button id="back">방법 바꾸기</button><button id="add">내 음악 넣기</button><button id="cal">박자 맞추기</button></div>
 <input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden>
 <div id="home">
   <svg id="fig" viewBox="0 0 300 360" aria-hidden="true">
@@ -51,9 +51,9 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 </div>
 <div id="list" hidden>
   <h2>노래를 골라요</h2>
-  <div class="opts"><span role="group" aria-label="하는 방법"><button data-k="body" data-v="sit">앉아서 손만</button><button data-k="body" data-v="stand">서서 손발로</button></span><span role="group" aria-label="난이도"><button data-k="level" data-v="easy">쉬움</button><button data-k="level" data-v="normal">보통</button><button data-k="level" data-v="hard">어려움</button></span></div>
+  <div class="opts"><span role="group" aria-label="사람 수"><button data-k="n" data-v="1">혼자</button><button data-k="n" data-v="2">둘이</button></span><span role="group" aria-label="하는 방법"><button data-k="body" data-v="sit">앉아서 손만</button><button data-k="body" data-v="stand">서서 손발로</button></span><span role="group" aria-label="난이도"><button data-k="level" data-v="easy">쉬움</button><button data-k="level" data-v="normal">보통</button><button data-k="level" data-v="hard">어려움</button></span></div>
   <div id="songs"></div>
   <div class="foot"><div id="msg" role="status"></div><button id="more" hidden>다른 음악 넣기</button></div>
 </div>
-<script type="module" src="game.js?v=050"></script>
+<script type="module" src="game.js?v=061"></script>
 </body></html>
