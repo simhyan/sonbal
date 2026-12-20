@@ -33,7 +33,7 @@ h1{margin:0 0 .35em;font-size:3.6rem;line-height:1.08;font-weight:800;letter-spa
 .seg{display:flex;flex:1;background:var(--track);border-radius:.8rem;padding:.17rem}
 .seg button{flex:1;min-height:2.45rem;padding:0 .3em;border-radius:.65rem;font-size:1rem;font-weight:600;color:#515154;white-space:nowrap}
 .seg button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 4px #0000001f}
-.top .seg{flex:0 1 auto}.top .seg button{padding:0 .95em;font-size:1.06rem}
+.top .seg{flex:0 1 auto}.top .seg button{padding:0 .58em;font-size:1rem}
 #shut{background:var(--track);border-radius:99rem;font-size:1.08rem;font-weight:700;min-height:2.75rem;padding:0 1.5em;white-space:nowrap}
 #pick{display:grid;grid-template-columns:1fr 1fr;gap:.9rem}#pick[hidden],#songs[hidden]{display:none}
 #pick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.1rem;border-radius:1.4rem;font-size:1.6rem;font-weight:800;letter-spacing:-.035em;background:var(--card);box-shadow:0 3px 14px #0000000d}#pick b{font-weight:inherit;letter-spacing:-.02em}#pick svg{height:6rem}#pick #rand{background:var(--blue);color:#fff}#rand path{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
@@ -50,7 +50,7 @@ h1{margin:0 0 .35em;font-size:3.6rem;line-height:1.08;font-weight:800;letter-spa
 </style></head><body>
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="gl" hidden></canvas>
-<canvas id="gl2" hidden></canvas><canvas id="gl3" hidden></canvas>
+<canvas id="gl2" hidden></canvas><canvas id="gl3" hidden></canvas><canvas id="gl5" hidden></canvas>
 <canvas id="cv"></canvas>
 <div id="bar" hidden><button id="back">방법 바꾸기</button><button id="add">내 음악 넣기</button><button id="cal">박자 맞추기</button></div>
 <input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden>
@@ -66,7 +66,7 @@ h1{margin:0 0 .35em;font-size:3.6rem;line-height:1.08;font-weight:800;letter-spa
   <button id="start">시작하기</button><button id="put" hidden></button></div>
 </div>
 <div id="list" hidden>
-  <div class="top"><h2>AR가족 게임</h2><div class="seg" role="group" aria-label="놀이 고르기"><button data-k="play" data-v="move">동작 따라 하기</button><button data-k="play" data-v="ball">공 치기</button><button data-k="play" data-v="bubble">방울 터뜨리기</button><button data-k="play" data-v="tennis">테니스</button><button data-k="play" data-v="foot">족구</button><button data-k="play" data-v="luge">썰매차</button><button data-k="play" data-v="glide">패러글라이딩</button></div><button id="shut" hidden>닫기</button></div>
+  <div class="top"><h2>AR가족 게임</h2><div class="seg" role="group" aria-label="놀이 고르기"><button data-k="play" data-v="move">동작 따라 하기</button><button data-k="play" data-v="ball">공 치기</button><button data-k="play" data-v="bubble">방울 터뜨리기</button><button data-k="play" data-v="tennis">테니스</button><button data-k="play" data-v="foot">족구</button><button data-k="play" data-v="luge">썰매차</button><button data-k="play" data-v="glide">패러글라이딩</button><button data-k="play" data-v="swing">줄타기</button></div><button id="shut" hidden>닫기</button></div>
   <div class="set">
   <div class="row"><span>사람</span><div class="seg" role="group" aria-label="사람 수"><button data-k="n" data-v="1">혼자</button><button data-k="n" data-v="2">둘이</button></div></div>
   <div class="row" id="pose"><span>자세</span><div class="seg" role="group" aria-label="하는 방법"><button data-k="body" data-v="sit">앉아서</button><button data-k="body" data-v="stand">서서</button></div></div>
@@ -83,5 +83,5 @@ h1{margin:0 0 .35em;font-size:3.6rem;line-height:1.08;font-weight:800;letter-spa
   <div id="msg" role="status"></div>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
-<script type="module" src="game.js?v=103"></script>
+<script type="module" src="game.js?v=104"></script>
 </body></html>
