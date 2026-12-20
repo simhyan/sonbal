@@ -39,7 +39,7 @@ export async function makeCourt(canvas, { Z, WIDE }) {
   const SIDE = WIDE + 4.6, END = Z + 8.4; // 담장 자리
   const floors = [[paint('#3d7159', 77), paint('#4a6b4f', 77)], [paint('#33658f', 31), paint('#a8623c', 31)]], ground = [floor(90, 90, floors[0][0], 0, [12, 12]), floor(WIDE * 2, L * 2, floors[1][0], 0.004, [2, 4])]; floors[0][1].repeat.set(12, 12); floors[1][1].repeat.set(2, 4); // 테니스는 파란 코트, 족구는 붉은 코트
   const white = new THREE.MeshStandardMaterial({ color: '#e9ebee', roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const line = (w, d, x, z) => { const m = mesh(new THREE.PlaneGeometry(w, d), white, x, 0.009, z); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; return m; }, only = []; // only: 테니스에만 있는 선
+  const line = (w, d, x, z) => { const m = mesh(new THREE.PlaneGeometry(w, d), white, x, 0.009, z); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; return m; }, only = []; // only: 테니스에만 있는 선과 심판 의자
   const IN = WIDE * 0.76, SV = L * 0.54;
   for (const k of [-1, 1]) { line(0.07, L * 2 + 0.1, k * WIDE, 0); only.push(line(0.06, L * 2, k * IN, 0), line(IN * 2, 0.06, 0, k * SV), line(0.06, 0.22, 0, k * (L - 0.12))); line(WIDE * 2 + 0.07, 0.1, 0, k * L); }
   only.push(line(0.06, SV * 2, 0, 0));
@@ -55,7 +55,7 @@ export async function makeCourt(canvas, { Z, WIDE }) {
   { const g = nc.getContext('2d'); g.fillStyle = 'rgba(16,20,24,.16)'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#14181c'; g.lineWidth = 4.5; for (let i = 0; i <= 128; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } }
   const nt = new THREE.CanvasTexture(nc); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.anisotropy = 8;
   mesh(strip(() => 0.03, top), new THREE.MeshBasicMaterial({ map: nt, transparent: true, side: THREE.DoubleSide, depthWrite: false })).renderOrder = 2;
-  const tape = lam('#f1f2f3', { side: THREE.DoubleSide }); for (const z of [-0.012, 0.012]) mesh(strip(x => top(x) - 0.07, x => top(x) + 0.005, z), tape); box(0.05, 0.9, 0.02, tape, 0, 0.45, 0);
+  const tape = lam('#f1f2f3', { side: THREE.DoubleSide }); for (const z of [-0.012, 0.012]) mesh(strip(x => top(x) - 0.07, x => top(x) + 0.005, z), tape); only.push(box(0.05, 0.9, 0.02, tape, 0, 0.45, 0));
   const steel = lam('#20332b'), metal = lam('#8d969c'); for (const k of [-1, 1]) mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.07, 10), steel, k * NW, 0.53, 0).castShadow = true;
 
   // ── 담장과 관중석 ──
@@ -92,12 +92,12 @@ export async function makeCourt(canvas, { Z, WIDE }) {
   // 조명탑, 심판 의자, 긴 의자
   const lampM = lam('#d9dee2'), wood = lam('#e8eaec'), ux = NW + 0.95;
   for (const x of [-1, 1]) for (const z of [-1, 1]) { mesh(new THREE.CylinderGeometry(0.1, 0.16, 12, 8), metal, x * (SIDE + 7), 6, z * END * 0.72); box(1.9, 0.9, 0.25, lampM, x * (SIDE + 6.9), 12, z * END * 0.72); }
-  for (const x of [-0.35, 0.35]) for (const z of [-0.35, 0.35]) box(0.06, 1.75, 0.06, steel, ux + x, 0.87, z).castShadow = true;
-  box(0.8, 0.07, 0.8, wood, ux, 1.75, 0).castShadow = true; box(0.08, 0.75, 0.8, wood, ux + 0.4, 2.1, 0).castShadow = true; for (let i = 1; i < 5; i++) box(0.05, 0.04, 0.7, steel, ux - 0.38, i * 0.35, 0);
+  for (const x of [-0.35, 0.35]) for (const z of [-0.35, 0.35]) only.push(box(0.06, 1.75, 0.06, steel, ux + x, 0.87, z));
+  only.push(box(0.8, 0.07, 0.8, wood, ux, 1.75, 0), box(0.08, 0.75, 0.8, wood, ux + 0.4, 2.1, 0)); for (let i = 1; i < 5; i++) only.push(box(0.05, 0.04, 0.7, steel, ux - 0.38, i * 0.35, 0)); only.slice(-10).forEach(o => { o.castShadow = true; });
   for (const k of [-1, 1]) { box(0.5, 0.07, 1.7, wood, -NW - 1.7, 0.45, k * 2.6).castShadow = true; for (const q of [-0.7, 0.7]) box(0.4, 0.42, 0.06, steel, -NW - 1.7, 0.21, k * 2.6 + q); }
 
   { // 움직이지 않는 상자들은 재질마다 하나로 합쳐 빨리 그린다
-    const by = new Map(); scene.updateMatrixWorld(true); scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.material.isMeshLambertMaterial) { const k = o.material.uuid + o.castShadow; by.set(k, (by.get(k) || []).concat(o)); } });
+    const by = new Map(); scene.updateMatrixWorld(true); scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !only.includes(o) && o.material.isMeshLambertMaterial) { const k = o.material.uuid + o.castShadow; by.set(k, (by.get(k) || []).concat(o)); } });
     for (const L of by.values()) { if (L.length < 2) continue; const g = mergeGeometries(L.map(o => o.geometry.clone().applyMatrix4(o.matrixWorld))); if (!g) continue; const m = mesh(g, L[0].material); m.castShadow = L[0].castShadow; L.forEach(o => { o.removeFromParent(); o.geometry.dispose(); }); }
   }
 
@@ -128,7 +128,7 @@ export async function makeCourt(canvas, { Z, WIDE }) {
     const hold = (n, dir) => { const w = inv.clone().multiply(b[n].getWorldQuaternion(new Q4())), d = () => X.clone().applyQuaternion(w).normalize(); if (dir) w.premultiply(new Q4().setFromUnitVectors(d(), dir.clone().normalize())); ref[n] = { q: w, d: d() }; };
     for (const [s, e] of [['L', 1], ['R', -1]]) { const d = new V3(e * 0.75, -0.25, 0.7); hold(s + '_UpperArm', d); hold(s + '_Forearm', d); for (const n of ['Thigh', 'Calf', 'Foot']) hold(`${s}_${n}`); }
     const h = n => b[n].getWorldPosition(new V3()).y, rk = racket(color); scene.add(rk);
-    return { g, b, i, ref, bind, rk, rq: new Q4(), hip0: b.Pelvis.position.clone(), foot0: Math.min(h('L_Foot'), h('R_Foot')), ph: 0, yaw: 0, hy: 0, hp: 0 };
+    return { g, b, i, ref, bind, rk, rq: new Q4(), hip0: b.Pelvis.position.clone(), L1: b.L_Thigh.getWorldPosition(new V3()).distanceTo(b.L_Calf.getWorldPosition(new V3())), L2: b.L_Calf.getWorldPosition(new V3()).distanceTo(b.L_Foot.getWorldPosition(new V3())), foot0: Math.min(h('L_Foot'), h('R_Foot')), ph: 0, yaw: 0, hy: 0, hp: 0 };
   }
   // 뼈를 몸 기준 방향으로. 늘 같은 기준 자세에서 돌려서 팔이 꼬이지 않는다
   const aim = (P, n, x, y, z) => { const o = P.b[n], r = P.ref[n]; t2.set(x, y, z).normalize(); q1.setFromUnitVectors(r.d, t2).multiply(r.q); P.g.getWorldQuaternion(q2); q1.premultiply(q2); o.parent.getWorldQuaternion(q2).invert(); o.quaternion.copy(q2.multiply(q1)); o.updateMatrixWorld(true); };
@@ -143,7 +143,13 @@ export async function makeCourt(canvas, { Z, WIDE }) {
     const lift = [0, 1].map(k => foot ? clamp((J[28 - k][1] - J[27 + k][1] - 0.1) / 0.8, 0, 1) : 0), hit = a.hitAt && s >= a.hitS ? clamp(1 - (s - a.hitS) / 0.34, 0, 1) : 0; if (foot && hit) lift[a.foot === 28 ? 1 : 0] = Math.max(lift[a.foot === 28 ? 1 : 0], hit);
     if (foot) P.yaw = (lift[1] - lift[0]) * 0.5; turn(P, 'Pelvis', UP, P.yaw * 0.42); const lean = clamp(-P.yaw * 0.16, -0.16, 0.16), sink = Math.abs(P.yaw) * 0.16;
     for (const [S, e, o] of [['L', 1, 0], ['R', -1, Math.PI]]) { const c = Math.sin(P.ph * 2 + o), up = Math.max(0, Math.cos(P.ph * 2 + o)) * run, sd = e * 0.2 + c * 0.3 * run * dir; const u = lift[o ? 1 : 0], q = -(J[o ? 28 : 27][0] - J[o ? 24 : 23][0]); if (u > 0) { // 찬 다리는 내 다리를 따라 앞으로 올라간다
-      const w = u * u * (3 - 2 * u), x = clamp(q, -1.4, 1.4) * 0.8 * w + sd * (1 - w); aim(P, S + '_Thigh', x, -1 + w * 0.62, 0.5 + w * 0.55); aim(P, S + '_Calf', x, -1 + w * 0.75, -0.55 + w * 1.5); aim(P, S + '_Foot', e * 0.15, -0.3 + w * 0.35, 1); continue; }
+      const w = u * u * (3 - 2 * u), x = clamp(q, -1.4, 1.4) * 0.8 * w + sd * (1 - w), T = [x, -1 + w * 0.62, 0.5 + w * 0.55], C = [x, -1 + w * 0.75, -0.55 + w * 1.5];
+        if (hit && (a.foot === 28) === !!o) { // 맞는 순간에는 발등이 공에 닿게 무릎을 접는다
+          const hp = b[S + '_Thigh'].getWorldPosition(t1), r = new V3(-a.hitAt.x, clamp(a.hitAt.h, 0.25, 0.9) - BR * 0.5, a.hitAt.z).sub(hp).applyQuaternion(q3.copy(g.quaternion).invert()); r.z -= BR * 0.8; const d = clamp(r.length(), 0.2, (P.L1 + P.L2) * 0.985); r.normalize();
+          const ca = clamp((P.L1 ** 2 + d * d - P.L2 ** 2) / (2 * P.L1 * d), -1, 1), pole = new V3(0, 0.3, 1).addScaledVector(r, -(r.y * 0.3 + r.z)).normalize(), th = r.clone().multiplyScalar(ca).addScaledVector(pole, Math.sqrt(1 - ca * ca)), cf = r.multiplyScalar(d).addScaledVector(th, -P.L1).normalize(), kk = clamp(hit * 1.6, 0, 1);
+          T.forEach((v, n) => { T[n] += (th.getComponent(n) - v) * kk; }); C.forEach((v, n) => { C[n] += (cf.getComponent(n) - v) * kk; });
+        }
+        aim(P, S + '_Thigh', ...T); aim(P, S + '_Calf', ...C); aim(P, S + '_Foot', e * 0.15, -0.3 + w * 0.35, 1); continue; }
       aim(P, S + '_Thigh', sd + lean, -1, 0.5 + sink + br + up * 0.5); aim(P, S + '_Calf', sd * 0.35 + lean, -1, -0.55 - sink - up * 0.7); aim(P, S + '_Foot', e * 0.22, -0.42 - up * 0.5, 1); }
     const fy = Math.min(b.L_Foot.getWorldPosition(t1).y, b.R_Foot.getWorldPosition(t3).y); g.position.y = P.foot0 - fy; g.updateMatrixWorld(true);
     for (const n of ['Spine', 'Spine1', 'Spine2']) if (b[n]) { turn(P, n, UP, P.yaw * 0.3); turn(P, n, FW, roll / 3); } turn(P, 'Spine', X, 0.2 - Math.max(...lift) * 0.4);
@@ -176,8 +182,8 @@ export async function makeCourt(canvas, { Z, WIDE }) {
   const bc = document.createElement('canvas'); bc.width = 128; bc.height = 64;
   { const g = bc.getContext('2d'); g.fillStyle = '#d6ea2c'; g.fillRect(0, 0, 128, 64); for (let i = 0; i < 1500; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,220,.25)' : 'rgba(90,110,0,.2)'; g.fillRect(Math.random() * 128, Math.random() * 64, 1.5, 1.5); } g.strokeStyle = '#f6f8ee'; g.lineWidth = 4; g.beginPath(); for (let x = 0; x <= 128; x += 2) g.lineTo(x, 32 + Math.sin(x / 128 * Math.PI * 4) * 17); g.stroke(); }
   const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace; const bg = new THREE.SphereGeometry(0.08, 24, 16), ball = mesh(bg, new THREE.MeshStandardMaterial({ map: bt, roughness: 0.95, emissive: '#b9cc10', emissiveIntensity: 0.28 }));
-  const jc = document.createElement('canvas'); jc.width = 256; jc.height = 128; // 족구공: 흰 바탕에 남색과 붉은 조각
-  { const g = jc.getContext('2d'); g.fillStyle = '#f4f5f6'; g.fillRect(0, 0, 256, 128); for (let r = 0; r < 4; r++) for (let i = 0; i < 4; i++) { const x = i * 64 + (r % 2) * 32 + 16, y = 16 + r * 32, sx = 1 / Math.max(0.45, Math.sin(y / 128 * Math.PI)); for (const ox of [-256, 0, 256]) { g.beginPath(); for (let q = 0; q < 5; q++) g.lineTo(x + ox + Math.cos(q * 1.2566 - 1.57) * 11 * sx, y + Math.sin(q * 1.2566 - 1.57) * 11); g.closePath(); g.fillStyle = (i + r) % 2 ? '#1f3f86' : '#d8402f'; g.fill(); } } }
+  const jc = document.createElement('canvas'); jc.width = 256; jc.height = 128; // 족구공: 흰 바탕에 파랑과 노랑 조각
+  { const g = jc.getContext('2d'); g.fillStyle = '#f4f5f6'; g.fillRect(0, 0, 256, 128); for (let r = 0; r < 4; r++) for (let i = 0; i < 4; i++) { const x = i * 64 + (r % 2) * 32 + 16, y = 16 + r * 32, sx = 1 / Math.max(0.45, Math.sin(y / 128 * Math.PI)); for (const ox of [-256, 0, 256]) { g.beginPath(); for (let q = 0; q < 5; q++) g.lineTo(x + ox + Math.cos(q * 1.2566 - 1.57) * 11 * sx, y + Math.sin(q * 1.2566 - 1.57) * 11); g.closePath(); g.fillStyle = (i + r) % 2 ? '#1c4fb8' : '#ffc21a'; g.fill(); } } }
   const jt = new THREE.CanvasTexture(jc); jt.colorSpace = THREE.SRGBColorSpace; const skins = [ball.material, new THREE.MeshStandardMaterial({ map: jt, roughness: 0.55, emissive: '#ffffff', emissiveMap: jt, emissiveIntensity: 0.18 })];
   const ghost = mesh(bg, new THREE.MeshBasicMaterial({ color: '#e6f85a', transparent: true, opacity: 0.4, depthTest: false, depthWrite: false })); ghost.renderOrder = 8; // 내 몸 뒤에 있어도 비쳐 보이게
   const disc = (c, o, r0 = 0) => { const m = mesh(r0 ? new THREE.RingGeometry(r0, 1, 40) : new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0, 0.014, 0); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; return m; };
@@ -189,11 +195,11 @@ export async function makeCourt(canvas, { Z, WIDE }) {
   const cams = [0, 1].map(() => new THREE.PerspectiveCamera(CAM.fov, 1, 0.2, 260)), camX = [0, 0]; let W = 0, H = 0, ratio = 1, last = 0, joy = 0, slow = 0, seen = 0, was = 0, old = 1, fixed = false;
   function place(i, a, aspect, dt) { // 선수를 따라 옆으로 조금 움직인다
     const c = cams[i], k = sgn(i), narrow = aspect < 1.25; camX[i] += (a.x * (narrow ? 0.8 : CAM.follow) - camX[i]) * (1 - Math.exp(-dt * 4));
-    c.fov = CAM.fov + (narrow ? 3 : 0); c.aspect = aspect; c.position.set(-camX[i], CAM.h, -k * (Z + CAM.back)); c.lookAt(-camX[i] * 0.8, CAM.look, -k * 1.5); c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+    c.fov = CAM.fov + (narrow ? 3 : 0); c.aspect = aspect; const off = foot ? -k * (narrow ? 1.1 : 1.9) : 0; c.position.set(-camX[i] + off, CAM.h, -k * (Z + CAM.back)); c.lookAt(-camX[i] * 0.8, CAM.look, -k * 1.5); c.updateProjectionMatrix(); c.updateMatrixWorld(true);
   }
   return {
     renderer, scene, kids, rival, cams, get ratio() { return ratio; },
-    reset(f = false) { foot = f; BR = f ? 0.135 : 0.08; ground.forEach((m, i) => { m.material.map = floors[i][f ? 1 : 0]; }); only.forEach(l => { l.visible = !f; }); ball.material = skins[f ? 1 : 0]; for (const b of [ball, ghost]) b.scale.setScalar(BR / 0.08); ghost.material.color.set(f ? '#ffffff' : '#e6f85a'); tail.forEach((t, i) => { t.scale.setScalar((0.85 - i * 0.065) * BR / 0.08); t.material.color.set(f ? '#ffffff' : '#f1f8a8'); }); camX[0] = camX[1] = 0; last = 0; slow = seen = was = 0; },
+    reset(f = false) { foot = f; BR = f ? 0.16 : 0.08; ground.forEach((m, i) => { m.material.map = floors[i][f ? 1 : 0]; }); only.forEach(l => { l.visible = !f; }); ball.material = skins[f ? 1 : 0]; for (const b of [ball, ghost]) b.scale.setScalar(BR / 0.08); ghost.material.color.set(f ? '#ffffff' : '#e6f85a'); tail.forEach((t, i) => { t.scale.setScalar((0.85 - i * 0.065) * BR / 0.08); t.material.color.set(f ? '#ffffff' : '#f1f8a8'); }); camX[0] = camX[1] = 0; last = 0; slow = seen = was = 0; },
     resize(w, h) { W = w; H = h; renderer.setPixelRatio(1); renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false); },
     where(i, p) { const v = t1.set(-p.x, p.h, p.z).project(cams[i]); return [v.x, v.y, H / (2 * Math.tan(cams[i].fov * Math.PI / 360) * Math.max(0.5, p.z * sgn(i) + Z + CAM.back))]; }, // 칸 안의 -1~1 자리와 1미터의 크기
     render(m, s, ballAt, n, W1, H1, real) {
@@ -204,10 +210,11 @@ export async function makeCourt(canvas, { Z, WIDE }) {
       const b = ballAt(s); ps.forEach((p, i) => { move(p, m.a[i], s, dt, b, Z + 0.42); feet[i].position.set(-m.a[i].x, 0.012, p.g.position.z + sgn(i) * 0.05); });
       uT.value = s; joy += ((m.phase === 'point' ? 1 : 0) - joy) * (1 - Math.exp(-dt * 5)); uJoy.value = joy;
       const vis = !!b && m.phase !== 'ready', rally = vis && m.phase === 'rally'; ball.visible = blob.visible = vis;
-      if (vis) { ball.position.set(-b.x, Math.max(BR, b.h), b.z); ball.rotation.set(s * 9, s * 4, 0); ghost.position.copy(ball.position); const r = BR + 0.03 + b.h * 0.05; blob.position.set(-b.x, 0.014, b.z); blob.scale.set(r, r, 1); blob.material.opacity = clamp(0.6 - b.h * 0.13, 0.12, 0.6); }
-      tail.forEach((t, i) => { const q = s - (i + 1) * 0.022; t.visible = rally && q > m.ball.t0; if (t.visible) { const p = ballAt(q); t.position.set(-p.x, Math.max(BR, p.h), p.z); } });
+      if (vis) { ball.position.set(-b.x, Math.max(BR, b.h), b.z); ball.rotation.set(s * (foot ? 14 : 9), s * 4, 0); ghost.position.copy(ball.position); const r = BR + 0.03 + b.h * 0.05; blob.position.set(-b.x, 0.014, b.z); blob.scale.set(r, r, 1); blob.material.opacity = clamp(0.6 - b.h * 0.13, 0.12, 0.6); }
+      tail.forEach((t, i) => { const q = s - (i + 1) * 0.022; t.visible = rally && q > m.ball.t0; if (t.visible) { const p = ballAt(q); if (foot) { const f = m.ball.kind === 'strong'; t.material.color.set(f ? ['#fff0a8', '#ffc53a', '#ff9420', '#ff6a1a', '#f04a1e', '#c93a20'][i] : '#ffffff'); t.material.opacity = (f ? 0.75 : 0.28) * (1 - i / 6.5); } // 강슛은 불꽃 꼬리
+        t.position.set(-p.x, Math.max(BR, p.h), p.z); } });
       const me = rally ? m.a[m.ball.to] : null;
-      if (me) { const near = Math.abs(s - m.ball.t0 - m.ball.D) < m.win; mark.position.set(-m.ball.x1, 0.016, m.ball.z1); mark.scale.setScalar(0.34); mark.material.color.set(near ? '#ffffff' : foot || me.side > 0 ? '#ffb02e' : '#5fd0ff'); mark.material.opacity = near ? 0.95 : 0.6; }
+      if (me) { const near = Math.abs(s - m.ball.t0 - m.ball.D) < m.win; mark.position.set(-m.ball.x1, 0.016, m.ball.z1); mark.scale.setScalar(0.34); mark.material.color.set(near ? '#ffffff' : '#ffb02e'); mark.material.opacity = near ? 0.95 : 0.6; }
       renderer.shadowMap.needsUpdate = true; const w = Math.round(W * ratio), h = Math.round(H * ratio);
       for (let i = 0; i < n; i++) {
         const x = Math.round(i * w / n), cw = Math.round((i + 1) * w / n) - x; place(i, m.a[i], cw / h, dt); ghost.visible = vis && b.z * sgn(i) < 0; mark.visible = !!me && m.ball.to === i;

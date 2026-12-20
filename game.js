@@ -1,7 +1,7 @@
-import { LEAD_IN, chart } from './song.js?v=095';
-import * as mine from './mymusic.js?v=095';
-import { makeTennis, Z, WIDE } from './tennis.js?v=095';
-import { loadPose, openCamera, track, setCount } from './pose.js?v=095';
+import { LEAD_IN, chart } from './song.js?v=099';
+import * as mine from './mymusic.js?v=099';
+import { makeTennis, Z, WIDE } from './tennis.js?v=099';
+import { loadPose, openCamera, track, setCount } from './pose.js?v=099';
 
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), video = $('cam');
 const Q = new URLSearchParams(location.search), SIM = Q.has('sim') ? +Q.get('sim') || 0 : null; // ?sim=0.2 : 카메라 없이 가짜 몸으로 시험
@@ -229,12 +229,12 @@ function thud(f, v, len, noise) { // 공 치는 소리
   if (!noise) return; const b = ac.createBuffer(1, ac.sampleRate * 0.05, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / d.length * 6) * noise; const s = ac.createBufferSource(); s.buffer = b; s.connect(gain); s.start(t);
 }
 let court = null, courtWait = null; const C3 = $('gl'); // 입체 화면. 처음 테니스를 고를 때 받아 온다
-const loadCourt = () => courtWait ||= import('./court3d.js?v=095').then(k => k.makeCourt(C3, { Z, WIDE })).then(c => { court = c; }).catch(e => { console.error('입체 화면 안 됨', e); courtWait = null; });
+const loadCourt = () => courtWait ||= import('./court3d.js?v=099').then(k => k.makeCourt(C3, { Z, WIDE })).then(c => { court = c; }).catch(e => { console.error('입체 화면 안 됨', e); courtWait = null; });
 C3.addEventListener('webglcontextlost', () => { court = null; courtWait = Promise.resolve(); }); // 잃어버리면 평면으로 이어서
 const TN = makeTennis({ view: () => court,
   g, text, store, size: i => ({ H, w: PS[i].w, cx: PS[i].cx, x0: PS[i].x0 }),
-  spark(i, p, word, n) { PS.forEach((_, q) => { const [x, y, f] = TN.where(q, p), near = q === i ? 1 : 0.4; if (word && q === i) fx.push({ t: 0, life: 0.7, x, y: y - H * 0.07, text: word, ring: '#ffffff', rr: H * 0.03, big: 1 }); for (let k = 0; k < (court ? 0 : n); k++) { const a = Math.random() * TAU, v = U * (1 + Math.random() * 2.4) * near; fx.push({ t: 0, life: 0.35 + Math.random() * 0.25, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, dot: foot || k % 2 ? '#fff' : '#dcf53c', r: U * 0.06 * near }); } }); },
-  hitSound: hard => foot ? thud(hard ? 190 : 150, hard ? 0.6 : 0.42, 0.13, hard ? 0.22 : 0.12) : thud(hard ? 420 : 330, hard ? 0.45 : 0.3, 0.11, hard ? 0.3 : 0.15), bounceSound: () => thud(foot ? 120 : 190, 0.16, 0.08, 0),
+  spark(i, p, word, n) { PS.forEach((_, q) => { const [x, y, f] = TN.where(q, p), near = q === i ? 1 : 0.4; if (word && q === i) fx.push({ t: 0, life: 0.7, x, y: y - H * 0.07, text: word, ring: foot ? 'rgba(0,0,0,0)' : '#ffffff', rr: H * 0.03, big: 1 }); for (let k = 0; k < (court ? 0 : n); k++) { const a = Math.random() * TAU, v = U * (1 + Math.random() * 2.4) * near; fx.push({ t: 0, life: 0.35 + Math.random() * 0.25, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, dot: foot || k % 2 ? '#fff' : '#dcf53c', r: U * 0.06 * near }); } }); },
+  hitSound: hard => foot ? (thud(hard ? 210 : 260, hard ? 0.6 : 0.36, hard ? 0.16 : 0.1, hard ? 0.4 : 0.14), hard && thud(85, 0.75, 0.22, 0)) : thud(hard ? 420 : 330, hard ? 0.45 : 0.3, 0.11, hard ? 0.3 : 0.15), bounceSound: () => thud(foot ? 120 : 190, 0.16, 0.08, 0),
   pointSound: cpu => (cpu ? [440, 370] : [660, 880, 1175]).forEach((f, i) => ding(f, 0.16, i * 0.1)),
 });
 
@@ -271,7 +271,7 @@ async function startSong() {
       const by = new Map(), gap = { easy: 1.2, normal: 0.85, hard: 0.6 }[level]; let last = -9; for (const n of notes) by.set(n.t, (by.get(n.t) || []).concat(n.lane));
       notes = [...by].filter(([t]) => t - last > gap - 0.03 && (last = t)).map(([t, lanes]) => ({ t, lane: lanes[0], lanes, pair: null }));
     }
-    each(() => { P.bones = null; P.inside.forEach(i => { i.in = false; }); P.notes = notes.map(n => ({ ...n, done: null, best: null })); P.play = { score: 0, combo: 0, max: 0, n: { perfect: 0, good: 0, ok: 0, miss: 0 }, errs: [], got: [0, 0, 0, 0] }; P.touch = null; P.inside.forEach(i => { i.s = i.out = -9; }); }); if (tennis) { loading = '코트를 준비하고 있어요'; await Promise.race([loadCourt(), new Promise(r => setTimeout(r, 20000))]); if (state !== 'wait') return; TN.start(PS.length, level, foot ? 'RR' : mode.h1 + mode.h2, foot); } go('play'); playBuf(buf, false, song); if (tennis) src.loop = true; // 시합이 노래보다 길어지면 노래를 이어서
+    each(() => { P.bones = null; P.inside.forEach(i => { i.in = false; }); P.notes = notes.map(n => ({ ...n, done: null, best: null })); P.play = { score: 0, combo: 0, max: 0, n: { perfect: 0, good: 0, ok: 0, miss: 0 }, errs: [], got: [0, 0, 0, 0] }; P.touch = null; P.inside.forEach(i => { i.s = i.out = -9; }); }); if (tennis) { loading = '코트를 준비하고 있어요'; await Promise.race([loadCourt(), new Promise(r => setTimeout(r, 20000))]); if (state !== 'wait') return; TN.start(PS.length, level, foot); } go('play'); playBuf(buf, false, song); if (tennis) src.loop = true; // 시합이 노래보다 길어지면 노래를 이어서
   } catch (e) { console.error(e); loading = '노래를 가져오지 못했어요'; setTimeout(() => { if (state === 'wait') go('song'); }, 2200); }
 }
 const WORD = { perfect: ['최고!', 1000], good: ['좋아!', 700], ok: ['아슬아슬!', 400] };
@@ -516,7 +516,7 @@ function drawOver(now, dt) { // 화면 전체에 한 번만
   else if (state === 'calib') { if (!calib.done) for (let k = 0; k < CN - 3; k++) { circ(mid + (k - (CN - 4) / 2) * H * 0.05, H * 0.93, H * 0.016); g.fillStyle = calib.hits.length > k ? YEL : 'rgba(255,255,255,.35)'; g.fill(); } }
   else if (state === 'play') {
     const s = songAt(performance.now()); drawFx(dt);
-    if (s < LEAD_IN) text(tennis ? (foot ? '공이 오면 발로 차요!' : '공이 오면 손을 휘둘러요!') : bubble ? '방울을 터뜨려요! 숫자가 점수예요' : motion ? '그림이 네모에 들어오면 따라 해요!' : '공이 동그라미에 들어오면 쳐요!', mid, H * (motion ? 0.17 : tennis ? 0.24 : bubble ? 0.8 : 0.94), H * 0.07, '#fff', 'center', all);
+    if (s < LEAD_IN) text(tennis ? (foot ? '톡 받고, 뻥 차요!' : '공이 오면 손을 휘둘러요!') : bubble ? '방울을 터뜨려요! 숫자가 점수예요' : motion ? '그림이 네모에 들어오면 따라 해요!' : '공이 동그라미에 들어오면 쳐요!', mid, H * (motion ? 0.17 : tennis ? 0.24 : bubble ? 0.8 : 0.94), H * 0.07, '#fff', 'center', all);
     if (!tennis) { const x = H * 0.035, w = W - x * 2, h = H * 0.011, y = H * 0.975; g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x, y, Math.max(h, w * clamp(s / song.len, 0, 1)), h, h / 2); g.fill(); }
     const c = Math.ceil((LEAD_IN - s) / song.beat); if (c >= 1 && c <= 4) text(String(5 - c), mid, H * 0.42, H * 0.3, YEL);
     badge('그만', W - H * 0.035, H * 0.075, H * 0.052, '#fff', 'right');
@@ -552,29 +552,30 @@ function setSit(v, n = PS.length) { // 하는 방법과 사람 수를 정하고 
   sit = v; while (PS.length < n) PS.push(player(PS.length)); PS.length = n; P = PS[0]; standOk = 0; fx.length = 0; resize();
   each(() => { P.body.on = P.body.full = false; P.body.any = -9999; P.limbs = []; P.prev = null; P.view = null; P.inside.forEach(i => { i.in = false; i.s = i.out = -9; }); });
 }
-$('back').addEventListener('click', () => { if (state !== 'song') return; stopBuf(); go('home'); $('bar').hidden = true; say(''); $('list').hidden = false; drawList(); }); // 사람 수나 방법을 바꾸러 처음 목록으로
+$('back').addEventListener('click', () => { if (state !== 'song') return; stopBuf(); go('home'); $('bar').hidden = true; say(''); $('list').hidden = false; folder(false); drawList(); }); // 사람 수나 방법을 바꾸러 처음 목록으로
 // ── 첫 화면: 누르면 음악 목록, 노래를 누르면 카메라를 켜고 바로 시작 ──
 let finder = false, queued = false, busy = false; // queued: 목록에서 고른 노래가 기다리는 중
 const say = t => { $('msg').textContent = t; };
-const mode = { body: store.get('mode') || 'sit', level: store.get('level') || 'easy', n: store.get('players') || '1', play: store.get('play') || 'move', cam: store.get('cam') || 'front', zoom: store.get('zoom') || '1', h1: store.get('h1') || 'R', h2: store.get('h2') || 'R' };
+const mode = { body: store.get('mode') || 'sit', level: store.get('level') || 'easy', n: store.get('players') || '1', play: store.get('play') || 'move', cam: store.get('cam') || 'front', zoom: store.get('zoom') || '1' };
 let opened = ''; // 지금 열린 카메라 설정
 async function camera() {
   const want = mode.cam + mode.zoom; if (video.srcObject?.active && opened === want) return null;
   opened = ''; const r = await openCamera(video, { back: mode.cam === 'back', zoom: +mode.zoom }); opened = want; each(() => { P.view = null; P.body.on = false; }); return r;
 }
 const camSay = r => +mode.zoom === 1 ? `${mode.cam === 'back' ? '뒤' : '앞'} 카메라로 찍어요` : r.got < 1 ? (r.got > +mode.zoom + 0.02 ? `이 카메라는 ${r.got.toFixed(1)}배가 가장 넓어요` : `${r.got.toFixed(1)}배로 넓게 찍어요`) : r.other ? '넓은 카메라로 바꿨어요' : `이 카메라는 더 넓게 못 찍어요.${mode.cam === 'front' ? ' 뒤 카메라도 해 보세요.' : ''}`;
+let openSongs = false; // 노래 폴더를 열었는지
+function folder(v) { openSongs = v; $('songs').hidden = !v; $('pick').hidden = v; $('shut').hidden = !v; $('folder').setAttribute('aria-expanded', v); }
+$('folder').addEventListener('click', () => { folder(true); $('songs').firstChild?.focus({ preventScroll: true }); }); $('shut').addEventListener('click', () => { folder(false); $('folder').focus({ preventScroll: true }); });
 function drawList() {
   $('songs').replaceChildren(...fam.concat(famWait ? { wait: true } : [], my || [], { add: true }).map(o => {
     const b = document.createElement('button'), n = document.createElement('b'); b.style.setProperty('--c', o.color || '#30d158'); if (o.add) b.className = 'plus'; n.textContent = o.add ? (my ? '다른 음악 넣기' : '내 음악 넣기') : o.wait ? '노래 가져오는 중' : o.name; b.append(document.createElement('i'), n); b.disabled = busy || !!o.wait;
     b.addEventListener('click', () => { if (o.add) return $('file').click(); if (!busy) shuffle = false; begin(o); }); return b;
   }));
-  $('rand').disabled = busy || !all().length;
-  const ten = mode.play === 'tennis'; $('racket').hidden = !ten; $('pose').hidden = mode.play === 'foot'; $('hand').hidden = mode.n !== '1'; $('hands').hidden = mode.n === '1';
-  for (const b of document.querySelectorAll('[data-h]')) { b.textContent = `${b.dataset.h === 'h1' ? '파랑' : '분홍'} ${mode[b.dataset.h] === 'R' ? '오른손' : '왼손'}`; b.disabled = busy; }
+  $('rand').disabled = busy || !all().length; $('folder').disabled = $('shut').disabled = busy;
+  $('pose').hidden = mode.play === 'foot';
   for (const b of document.querySelectorAll('[data-k]')) { b.setAttribute('aria-pressed', mode[b.dataset.k] === b.dataset.v); b.disabled = busy; }
 }
-for (const b of document.querySelectorAll('[data-k]')) b.addEventListener('click', () => { mode[b.dataset.k] = b.dataset.v; store.set({ body: 'mode', level: 'level', n: 'players', play: 'play', cam: 'cam', zoom: 'zoom', h1: 'h1' }[b.dataset.k], b.dataset.v); drawList(); if (['tennis', 'foot'].includes(mode.play)) loadCourt(); if (['cam', 'zoom'].includes(b.dataset.k)) tryCamera(); });
-for (const b of document.querySelectorAll('[data-h]')) b.addEventListener('click', () => { const k = b.dataset.h; mode[k] = mode[k] === 'R' ? 'L' : 'R'; store.set(k, mode[k]); drawList(); }); // 둘이 할 때는 누를 때마다 손이 바뀐다
+for (const b of document.querySelectorAll('[data-k]')) b.addEventListener('click', () => { mode[b.dataset.k] = b.dataset.v; store.set({ body: 'mode', level: 'level', n: 'players', play: 'play', cam: 'cam', zoom: 'zoom' }[b.dataset.k], b.dataset.v); drawList(); if (['tennis', 'foot'].includes(mode.play)) loadCourt(); if (['cam', 'zoom'].includes(b.dataset.k)) tryCamera(); });
 async function tryCamera() { // 누르면 바로 바꿔 보고 되는지 알려 준다
   if (busy || SIM !== null && !window.simCam) return; busy = true; drawList(); say('카메라를 바꾸고 있어요');
   try { const r = await camera(); say(r ? camSay(r) : ''); } catch (e) { console.error(e); say(camError(e) || '카메라를 바꾸지 못했어요'); }
@@ -587,7 +588,7 @@ mine.unlock().then(ok => { open = ok; if (!ok) { $('start').hidden = true; $('in
 $('home').addEventListener('click', () => {
   if (!open) return;
   ac ||= new AudioContext({ latencyHint: 'interactive' }); if (!gain) { gain = ac.createGain(); gain.connect(ac.destination); } ac.resume();
-  $('home').hidden = true; $('list').hidden = false; drawList(); if (['tennis', 'foot'].includes(mode.play)) loadCourt(); $('songs').firstChild?.focus({ preventScroll: true });
+  $('home').hidden = true; $('list').hidden = false; drawList(); if (['tennis', 'foot'].includes(mode.play)) loadCourt(); folder(false);
   const show = () => { if (!$('list').hidden) drawList(); else if (state === 'song') go('song'); };
   mine.load().then(f => f && mine.makeSong(f, ac)).then(m => { if (m && !my) { my = m; show(); } }).catch(() => {});
   famWait = true; mine.family().then(l => { fam = l; }).catch(e => { console.error(e); say('가족 노래를 가져오지 못했어요. 인터넷을 확인하고 다시 열어 주세요.'); }).finally(() => { famWait = false; show(); });
@@ -602,7 +603,7 @@ async function begin(o) {
       if (!video.srcObject?.active || opened !== mode.cam + mode.zoom) { say('카메라를 켜고 있어요'); await camera(); }
       if (!finder) { say('거의 다 됐어요. 처음에는 조금 걸려요.'); await loadPose(PS.length); finder = true; track(video, onPose); } else await setCount(PS.length);
     }
-    wake(); await Promise.race([document.fonts.load('800 40px "Pretendard Variable"', '0123456789점최고좋아포핸드백그만연속라켓은오른왼손').catch(() => {}), new Promise(r => setTimeout(r, 1500))]); $('list').hidden = true; resize();
+    wake(); await Promise.race([document.fonts.load('800 40px "Pretendard Variable"', '0123456789점최고좋아딱강슛그만연속라켓은오른왼손').catch(() => {}), new Promise(r => setTimeout(r, 1500))]); $('list').hidden = true; resize();
     if (sit) startSong(); else { queued = true; go('stand'); }
   } catch (e) {
     console.error(e); stopBuf(); video.srcObject?.getTracks().forEach(t => t.stop());
