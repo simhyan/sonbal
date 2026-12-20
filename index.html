@@ -14,13 +14,22 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 #home{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:6vw;padding:16px max(24px,env(safe-area-inset-right)) 16px max(24px,env(safe-area-inset-left));background:#10224a}
 #home[hidden]{display:none}
 h1{font-size:min(17vh,11vw);line-height:1;margin:0 0 .12em;font-weight:400;color:#ffd23e}
-#home p{font-size:min(5.4vh,20px);line-height:1.45;margin:0 0 1em;max-width:21em;word-break:keep-all}
+#home p{font-size:min(5.4vh,20px);line-height:1.45;margin:0 0 1em;max-width:15em;word-break:keep-all}
 button{font:inherit;font-size:min(9vh,30px);border:0;border-radius:16px;padding:.5em 1em;background:#ffd23e;color:#10224a;min-height:56px;cursor:pointer}
 #bar{position:fixed;left:0;right:0;bottom:max(6px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));pointer-events:none}#bar[hidden]{display:none}#bar button{pointer-events:auto;font-size:min(5vh,20px);min-height:44px;padding:.3em .9em;background:#fff;border-radius:12px}
 .btns{display:flex;flex-wrap:wrap;gap:12px}
+#list{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;gap:min(3vh,16px);padding:max(12px,3vh) max(24px,env(safe-area-inset-right)) max(12px,3vh) max(24px,env(safe-area-inset-left));background:#10224a;touch-action:pan-y}
+#list[hidden]{display:none}
+h2{margin:0;font-weight:400;font-size:min(9vh,40px);line-height:1.1;color:#ffd23e}
+.opts{display:flex;flex-wrap:wrap;gap:8px 20px}.opts span{display:flex;border-radius:12px;overflow:hidden;background:#24396b}
+.opts button{font-size:18px;min-height:44px;padding:.3em .8em;border-radius:0;background:none;color:#dfe6f7}.opts button[aria-pressed=true]{background:#fff;color:#10224a}
+#songs{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:150px}
+#songs button{background:var(--c);font-size:min(9vh,34px);padding:.2em .6em;overflow:hidden}#songs b{font-weight:400;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}.foot button{font-size:18px;min-height:44px;background:#24396b;color:#fff;flex:none}.foot button[hidden]{display:none}
+#home{cursor:pointer}
 button:disabled{background:#5d6d94;color:#dfe6f7}
 button:focus-visible{outline:4px solid #fff;outline-offset:3px}
-#msg{min-height:1.5em;color:#ffc9c0;font-size:min(5vh,18px);margin:.7em 0 0;max-width:22em;word-break:keep-all}
+#msg{min-height:1.5em;color:#ffc9c0;font-size:min(5vh,18px);margin:0;word-break:keep-all}
 #fig{height:min(72vh,420px);flex:none}
 @media (orientation:portrait){#home{flex-direction:column;gap:3vh}#fig{height:34vh}h1{font-size:18vw}#home p,#msg{font-size:18px}button{font-size:24px}}
 </style></head><body>
@@ -36,8 +45,14 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
     <g fill="none" stroke-width="9"><circle cx="66" cy="56" r="33" stroke="#ff5b6b"/><circle cx="250" cy="138" r="33" stroke="#37b6ff"/><circle cx="236" cy="316" r="33" stroke="#ffd23e"/></g>
   </svg>
   <div><h1>손발박자</h1>
-  <p>앉아서 하면 손만 쓰고, 서서 하면 발차기도 해요. 서서 할 때는 2~3m 떨어지고 둘레를 치워 주세요.</p>
-  <div class="btns"><button id="sit">앉아서 손만</button><button id="go">서서 손발로</button></div><div id="msg" role="status"></div></div>
+  <p>노래에 맞춰 굴러오는 공을 손과 발로 쳐요.</p>
+  <button id="start">눌러서 시작</button></div>
 </div>
-<script type="module" src="game.js?v=038"></script>
+<div id="list" hidden>
+  <h2>노래를 골라요</h2>
+  <div class="opts"><span role="group" aria-label="하는 방법"><button data-k="body" data-v="sit">앉아서 손만</button><button data-k="body" data-v="stand">서서 손발로</button></span><span role="group" aria-label="난이도"><button data-k="level" data-v="easy">쉬움</button><button data-k="level" data-v="normal">보통</button><button data-k="level" data-v="hard">어려움</button></span></div>
+  <div id="songs"></div>
+  <div class="foot"><div id="msg" role="status"></div><button id="more" hidden>다른 음악 넣기</button></div>
+</div>
+<script type="module" src="game.js?v=040"></script>
 </body></html>

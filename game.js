@@ -1,6 +1,6 @@
-import { SONGS, LEAD_IN, renderSong, chart } from './song.js?v=038';
-import * as mine from './mymusic.js?v=038';
-import { loadPose, openCamera, track } from './pose.js?v=038';
+import { SONGS, LEAD_IN, renderSong, chart } from './song.js?v=040';
+import * as mine from './mymusic.js?v=040';
+import { loadPose, openCamera, track } from './pose.js?v=040';
 
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), video = $('cam');
 const Q = new URLSearchParams(location.search), SIM = Q.has('sim') ? +Q.get('sim') || 0 : null; // ?sim=0.2 : 카메라 없이 가짜 몸으로 시험
@@ -279,7 +279,7 @@ function tick(now) {
   if (state === 'stand') {
     standOk = body.full ? standOk + dt : 0; const near = !body.on && performance.now() - body.any < 800; text(near ? '너무 가까워요! 뒤로 가 주세요' : !body.on ? '카메라 앞에 서 주세요' : !body.full ? '머리부터 발까지 보이게 뒤로 가세요' : '좋아요! 그대로 있어요', CX, top, H * 0.085, body.full ? YEL : '#fff');
     if (!body.full) text('앉아서 손만 하려면 여기를 누르세요', CX, H * 0.95, H * 0.06, YEL);
-    LANES.forEach((_, i) => pad(i, false)); drawLimbs(); if (standOk > 1.5) go('song');
+    LANES.forEach((_, i) => pad(i, false)); drawLimbs(); if (standOk > 1.5) { standOk = 0; ready(); }
   } else if (state === 'song' || state === 'level') {
     updateMenu(dt); if (menu) { text(state === 'song' ? '손을 대고 노래를 골라요' : song.name, CX, top, H * 0.085, YEL); drawMenu(); drawLimbs(); }
   } else if (state === 'wait') text(loading, CX, H / 2, H * 0.08);
@@ -316,14 +316,21 @@ requestAnimationFrame(frame);
 // 손가락으로 눌러도 된다
 cv.addEventListener('pointerdown', e => {
   const x = e.clientX / innerWidth * W, y = e.clientY / innerHeight * H;
-  if (state === 'stand' && y > H * 0.88) { setSit(true); go('song'); return; }
+  if (state === 'stand' && y > H * 0.88) { setSit(true); ready(); return; }
   if (state === 'play' && x > W * 0.85 && y < H * 0.12) { stopBuf(); go('song'); return; }
   if (menu) for (const m of menu) { const L = LANES[m.lane], px = CX + L.x * U, out = L.x < 0 ? -1 : 1; if (sit ? Math.hypot(x - px, (y - CY - L.y * U) * 0.7) < R * U * 1.3 : Math.abs(y - CY - L.y * U) < R * U && (x - px) * out > -R * U) { m.f(true); return; } }
 });
 $('cal').addEventListener('click', () => { if (state === 'song') go('calib'); });
 $('add').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', async () => {
-  const f = $('file').files[0]; $('file').value = ''; if (!f) return; stopBuf(); loading = '박자를 찾고 있어요'; go('wait'); $('bar').hidden = true;
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  if (!$('list').hidden) { // 첫 목록에서 넣었을 때
+    if (busy) return; busy = true; drawList(); say('박자를 찾고 있어요');
+    try { my = await mine.makeSong(f, ac); mine.save(f).catch(() => {}); say(`${my.name} 넣었어요. 눌러서 시작해요.`); }
+    catch (e) { console.error(e); say(e.name === 'TooShort' ? '15초보다 긴 음악을 넣어 주세요' : '이 파일은 읽지 못했어요. mp3 파일을 넣어 주세요'); }
+    busy = false; drawList(); return;
+  }
+  stopBuf(); loading = '박자를 찾고 있어요'; go('wait'); $('bar').hidden = true;
   try { my = song = await mine.makeSong(f, ac); mine.save(f).catch(() => {}); go('level'); }
   catch (e) { console.error(e); loading = e.name === 'TooShort' ? '15초보다 긴 음악을 넣어 주세요' : '이 파일은 읽지 못했어요. mp3 파일을 넣어 주세요'; setTimeout(() => { if (state === 'wait') go('song'); }, 2600); }
 });
@@ -331,24 +338,44 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 async function wake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
 
 function setSit(v) { sit = v; layout(); body.on = body.full = false; limbs = []; prev = null; view = null; inside.forEach(i => { i.in = false; i.s = i.out = -9; }); }
-const LABEL = { go: '서서 손발로', sit: '앉아서 손만' };
-for (const id of ['go', 'sit']) $(id).addEventListener('click', async () => {
-  const b = $(id), say = t => { $('msg').textContent = t; }; $('go').disabled = $('sit').disabled = true; say(''); setSit(id === 'sit');
+// ── 첫 화면: 누르면 음악 목록, 노래를 누르면 카메라를 켜고 바로 시작 ──
+let queued = false, busy = false; // queued: 목록에서 고른 노래가 기다리는 중
+const say = t => { $('msg').textContent = t; };
+const mode = { body: store.get('mode') || 'sit', level: store.get('level') || 'easy' };
+function drawList() {
+  $('songs').replaceChildren(...SONGS.concat(my || { add: true }).map(o => {
+    const b = document.createElement('button'), n = document.createElement('b'); b.style.setProperty('--c', o.color || '#7be08a'); n.textContent = o.add ? '내 음악 넣기' : o.name; b.append(n); b.disabled = busy;
+    b.addEventListener('click', () => o.add ? $('file').click() : begin(o)); return b;
+  }));
+  $('more').hidden = !my; $('more').disabled = busy;
+  for (const b of document.querySelectorAll('[data-k]')) { b.setAttribute('aria-pressed', mode[b.dataset.k] === b.dataset.v); b.disabled = busy; }
+}
+for (const b of document.querySelectorAll('[data-k]')) b.addEventListener('click', () => { mode[b.dataset.k] = b.dataset.v; store.set(b.dataset.k === 'body' ? 'mode' : 'level', b.dataset.v); drawList(); });
+$('more').addEventListener('click', () => $('file').click());
+$('home').addEventListener('click', () => {
+  ac ||= new AudioContext({ latencyHint: 'interactive' }); if (!gain) { gain = ac.createGain(); gain.connect(ac.destination); } ac.resume();
+  $('home').hidden = true; $('list').hidden = false; drawList(); $('songs').firstChild.focus({ preventScroll: true });
+  if (!my) mine.load().catch(() => null).then(f => f || mine.builtin()).then(f => f && mine.makeSong(f, ac)).then(m => { if (m && !my) { my = m; if (!$('list').hidden) drawList(); else if (state === 'song') go('song'); } }).catch(() => {});
+});
+async function begin(o) {
+  if (busy) return; busy = true; song = o; level = mode.level; setSit(mode.body === 'sit'); drawList(); ac.resume(); preview(o);
   try {
-    ac ||= new AudioContext({ latencyHint: 'interactive' }); if (!gain) { gain = ac.createGain(); gain.connect(ac.destination); } ac.resume(); preview(SONGS[0]);
     if (SIM === null) {
       const full = (async () => { try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch {} })();
       await Promise.race([full, new Promise(r => setTimeout(r, 1000))]); // 답이 없는 브라우저에서도 멈추지 않게
-      b.textContent = '카메라 여는 중'; await openCamera(video);
-      b.textContent = '준비 중'; say('처음에는 조금 걸려요.'); const lm = await loadPose(); track(video, lm, onPose);
+      say('카메라를 켜고 있어요'); await openCamera(video);
+      say('거의 다 됐어요. 처음에는 조금 걸려요.'); const lm = await loadPose(); track(video, lm, onPose);
     }
-    wake(); await document.fonts.load('40px Jua', '가').catch(() => {}); $('home').hidden = true; resize(); go(sit ? 'song' : 'stand'); SONGS.forEach(s => renderSong(s).catch(() => {}));
-    if (!my) mine.load().catch(() => null).then(f => f || mine.builtin()).then(f => f && mine.makeSong(f, ac)).then(m => { if (m && !my) { my = m; if (state === 'song') go('song'); } }).catch(() => {});
+    wake(); await document.fonts.load('40px Jua', '가').catch(() => {}); $('list').hidden = true; resize();
+    if (sit) startSong(); else { queued = true; go('stand'); }
+    SONGS.forEach(s => renderSong(s).catch(() => {}));
   } catch (e) {
-    console.error(e); stopBuf(); $('go').disabled = $('sit').disabled = false; b.textContent = LABEL[id];
+    console.error(e); stopBuf(); video.srcObject?.getTracks().forEach(t => t.stop());
     say({ NotAllowedError: '카메라가 막혀 있어요. 주소창 왼쪽 단추에서 카메라를 허용해 주세요.', NotFoundError: '카메라를 찾지 못했어요.', NotReadableError: '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.', Insecure: '이 주소에서는 카메라를 쓸 수 없어요. https 주소로 열어 주세요.' }[e.name] || '몸 인식을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
   }
-});
+  busy = false; if (!$('list').hidden) drawList();
+}
+const ready = () => { if (queued) { queued = false; startSong(); } else go('song'); }; // 서서 하기: 온몸이 보이면 고른 노래를 시작
 
 // 시험용 가짜 몸: 소리를 SIM초 늦게 듣고 움직인다
 if (SIM !== null) {
