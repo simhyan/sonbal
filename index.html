@@ -50,7 +50,7 @@ h1{margin:0 0 .35em;font-size:3.6rem;line-height:1.08;font-weight:800;letter-spa
 </style></head><body>
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="gl" hidden></canvas>
-<canvas id="gl2" hidden></canvas>
+<canvas id="gl2" hidden></canvas><canvas id="gl3" hidden></canvas>
 <canvas id="cv"></canvas>
 <div id="bar" hidden><button id="back">방법 바꾸기</button><button id="add">내 음악 넣기</button><button id="cal">박자 맞추기</button></div>
 <input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden>
@@ -66,7 +66,7 @@ h1{margin:0 0 .35em;font-size:3.6rem;line-height:1.08;font-weight:800;letter-spa
   <button id="start">시작하기</button><button id="put" hidden></button></div>
 </div>
 <div id="list" hidden>
-  <div class="top"><h2>AR가족 게임</h2><div class="seg" role="group" aria-label="놀이 고르기"><button data-k="play" data-v="move">동작 따라 하기</button><button data-k="play" data-v="ball">공 치기</button><button data-k="play" data-v="bubble">방울 터뜨리기</button><button data-k="play" data-v="tennis">테니스</button><button data-k="play" data-v="foot">족구</button><button data-k="play" data-v="luge">썰매차</button></div><button id="shut" hidden>닫기</button></div>
+  <div class="top"><h2>AR가족 게임</h2><div class="seg" role="group" aria-label="놀이 고르기"><button data-k="play" data-v="move">동작 따라 하기</button><button data-k="play" data-v="ball">공 치기</button><button data-k="play" data-v="bubble">방울 터뜨리기</button><button data-k="play" data-v="tennis">테니스</button><button data-k="play" data-v="foot">족구</button><button data-k="play" data-v="luge">썰매차</button><button data-k="play" data-v="glide">패러글라이딩</button></div><button id="shut" hidden>닫기</button></div>
   <div class="set">
   <div class="row"><span>사람</span><div class="seg" role="group" aria-label="사람 수"><button data-k="n" data-v="1">혼자</button><button data-k="n" data-v="2">둘이</button></div></div>
   <div class="row" id="pose"><span>자세</span><div class="seg" role="group" aria-label="하는 방법"><button data-k="body" data-v="sit">앉아서</button><button data-k="body" data-v="stand">서서</button></div></div>
@@ -83,5 +83,5 @@ h1{margin:0 0 .35em;font-size:3.6rem;line-height:1.08;font-weight:800;letter-spa
   <div id="msg" role="status"></div>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
-<script type="module" src="game.js?v=102"></script>
+<script type="module" src="game.js?v=103"></script>
 </body></html>
