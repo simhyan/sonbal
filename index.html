@@ -21,8 +21,8 @@ button{font:inherit;font-size:min(9vh,30px);border:0;border-radius:16px;padding:
 #list{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;gap:min(3vh,16px);padding:max(12px,3vh) max(24px,env(safe-area-inset-right)) max(12px,3vh) max(24px,env(safe-area-inset-left));background:#10224a;touch-action:pan-y}
 #list[hidden]{display:none}
 h2{margin:0;font-weight:400;font-size:min(9vh,40px);line-height:1.1;color:#ffd23e}
-.opts{display:flex;flex-wrap:wrap;gap:8px 20px}.opts span{display:flex;border-radius:12px;overflow:hidden;background:#24396b}
-.opts button{font-size:18px;min-height:44px;padding:.3em .8em;border-radius:0;background:none;color:#dfe6f7}.opts button[aria-pressed=true]{background:#fff;color:#10224a}
+.opts{display:flex;flex-wrap:wrap;gap:8px 14px}.opts span{display:flex;border-radius:12px;overflow:hidden;background:#24396b}
+.opts button{font-size:18px;min-height:44px;padding:.3em .7em;border-radius:0;background:none;color:#dfe6f7}.opts button[aria-pressed=true]{background:#fff;color:#10224a}
 #songs{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(52px,1fr);gap:12px;min-height:150px}
 #songs button{background:var(--c);font-size:min(9vh,34px);padding:.2em .6em;overflow:hidden}#songs b{font-weight:400;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}.foot button{font-size:18px;min-height:44px;background:#24396b;color:#fff;flex:none}.foot button[hidden]{display:none}
@@ -46,14 +46,14 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
     <g fill="none" stroke-width="9"><circle cx="66" cy="56" r="33" stroke="#ff5b6b"/><circle cx="250" cy="138" r="33" stroke="#37b6ff"/><circle cx="236" cy="316" r="33" stroke="#ffd23e"/></g>
   </svg>
   <div><h1>손발박자</h1>
-  <p id="intro">노래에 맞춰 굴러오는 공을 손과 발로 쳐요.</p>
+  <p id="intro">노래에 맞춰 팔과 다리를 움직여요.</p>
   <button id="start">눌러서 시작</button></div>
 </div>
 <div id="list" hidden>
   <h2>노래를 골라요</h2>
-  <div class="opts"><span role="group" aria-label="사람 수"><button data-k="n" data-v="1">혼자</button><button data-k="n" data-v="2">둘이</button></span><span role="group" aria-label="하는 방법"><button data-k="body" data-v="sit">앉아서 손만</button><button data-k="body" data-v="stand">서서 손발로</button></span><span role="group" aria-label="난이도"><button data-k="level" data-v="easy">쉬움</button><button data-k="level" data-v="normal">보통</button><button data-k="level" data-v="hard">어려움</button></span></div>
+  <div class="opts"><span role="group" aria-label="사람 수"><button data-k="n" data-v="1">혼자</button><button data-k="n" data-v="2">둘이</button></span><span role="group" aria-label="하는 방법"><button data-k="body" data-v="sit">앉아서 손만</button><button data-k="body" data-v="stand">서서 손발로</button></span><span role="group" aria-label="놀이 방식"><button data-k="play" data-v="move">동작 따라 하기</button><button data-k="play" data-v="ball">공 치기</button></span><span role="group" aria-label="난이도"><button data-k="level" data-v="easy">쉬움</button><button data-k="level" data-v="normal">보통</button><button data-k="level" data-v="hard">어려움</button></span></div>
   <div id="songs"></div>
   <div class="foot"><div id="msg" role="status"></div><button id="more" hidden>다른 음악 넣기</button></div>
 </div>
-<script type="module" src="game.js?v=073"></script>
+<script type="module" src="game.js?v=080"></script>
 </body></html>
