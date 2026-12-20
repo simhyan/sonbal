@@ -33,7 +33,7 @@ button:disabled{background:#5d6d94;color:#dfe6f7}
 button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 #msg{min-height:1.5em;color:#ffc9c0;font-size:min(5vh,18px);margin:0;word-break:keep-all}
 #fig{height:min(72vh,420px);flex:none}
-@media (orientation:portrait){h2{font-size:26px;white-space:nowrap}#rand{font-size:20px}#songs{grid-template-columns:1fr 1fr}#home{flex-direction:column;gap:3vh}#fig{height:34vh}h1{font-size:18vw}#home p,#msg{font-size:18px}button{font-size:24px}}
+@media (orientation:portrait){.head{flex-wrap:wrap;gap:10px}.head .opts{order:3;width:100%}h2{font-size:26px;white-space:nowrap}#rand{font-size:20px}#songs{grid-template-columns:1fr 1fr}#home{flex-direction:column;gap:3vh}#fig{height:34vh}h1{font-size:18vw}#home p,#msg{font-size:18px}button{font-size:24px}}
 </style></head><body>
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="cv"></canvas>
@@ -51,10 +51,10 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
   <button id="start">눌러서 시작</button></div>
 </div>
 <div id="list" hidden>
-  <div class="head"><h2>노래를 골라요</h2><button id="rand">랜덤으로 계속</button></div>
-  <div class="opts"><span role="group" aria-label="사람 수"><button data-k="n" data-v="1">혼자</button><button data-k="n" data-v="2">둘이</button></span><span role="group" aria-label="하는 방법"><button data-k="body" data-v="sit">앉아서 손만</button><button data-k="body" data-v="stand">서서 손발로</button></span><span role="group" aria-label="놀이 방식"><button data-k="play" data-v="move">동작 따라 하기</button><button data-k="play" data-v="ball">공 치기</button></span><span role="group" aria-label="난이도"><button data-k="level" data-v="easy">쉬움</button><button data-k="level" data-v="normal">보통</button><button data-k="level" data-v="hard">어려움</button></span></div>
+  <div class="head"><h2>노래를 골라요</h2><div class="opts"><span role="group" aria-label="놀이 고르기"><button data-k="play" data-v="move">동작 따라 하기</button><button data-k="play" data-v="ball">공 치기</button><button data-k="play" data-v="bubble">방울 터뜨리기</button></span></div><button id="rand">랜덤으로 계속</button></div>
+  <div class="opts"><span role="group" aria-label="사람 수"><button data-k="n" data-v="1">혼자</button><button data-k="n" data-v="2">둘이</button></span><span role="group" aria-label="하는 방법"><button data-k="body" data-v="sit">앉아서 손만</button><button data-k="body" data-v="stand">서서 손발로</button></span><span role="group" aria-label="난이도"><button data-k="level" data-v="easy">쉬움</button><button data-k="level" data-v="normal">보통</button><button data-k="level" data-v="hard">어려움</button></span></div>
   <div id="songs"></div>
   <div class="foot"><div id="msg" role="status"></div><button id="more" hidden>다른 음악 넣기</button></div>
 </div>
-<script type="module" src="game.js?v=084"></script>
+<script type="module" src="game.js?v=085"></script>
 </body></html>
