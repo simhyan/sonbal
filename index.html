@@ -23,7 +23,7 @@ button{font:inherit;font-size:min(9vh,30px);border:0;border-radius:16px;padding:
 h2{margin:0;font-weight:400;font-size:min(9vh,40px);line-height:1.1;color:#ffd23e}
 .opts{display:flex;flex-wrap:wrap;gap:8px 20px}.opts span{display:flex;border-radius:12px;overflow:hidden;background:#24396b}
 .opts button{font-size:18px;min-height:44px;padding:.3em .8em;border-radius:0;background:none;color:#dfe6f7}.opts button[aria-pressed=true]{background:#fff;color:#10224a}
-#songs{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;min-height:150px}
+#songs{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(64px,1fr);gap:12px;min-height:150px}
 #songs button{background:var(--c);font-size:min(9vh,34px);padding:.2em .6em;overflow:hidden}#songs b{font-weight:400;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}.foot button{font-size:18px;min-height:44px;background:#24396b;color:#fff;flex:none}.foot button[hidden]{display:none}
 #home{cursor:pointer}
@@ -55,5 +55,5 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
   <div id="songs"></div>
   <div class="foot"><div id="msg" role="status"></div><button id="more" hidden>다른 음악 넣기</button></div>
 </div>
-<script type="module" src="game.js?v=061"></script>
+<script type="module" src="game.js?v=070"></script>
 </body></html>

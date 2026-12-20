@@ -1,6 +1,6 @@
-import { SONGS, LEAD_IN, renderSong, chart } from './song.js?v=061';
-import * as mine from './mymusic.js?v=061';
-import { loadPose, openCamera, track } from './pose.js?v=061';
+import { SONGS, LEAD_IN, renderSong, chart } from './song.js?v=070';
+import * as mine from './mymusic.js?v=070';
+import { loadPose, openCamera, track } from './pose.js?v=070';
 
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), video = $('cam');
 const Q = new URLSearchParams(location.search), SIM = Q.has('sim') ? +Q.get('sim') || 0 : null; // ?sim=0.2 : 카메라 없이 가짜 몸으로 시험
@@ -47,11 +47,12 @@ function acAt(perf) {
   return base + (perf - now) / 1000;
 }
 const songAt = perf => acAt(perf) - startAt;
-let heard = null, my = null, fam = null, famWait = false; // my: 내가 넣은 음악, fam: 담아 둔 가족 노래
-const extra = () => song && (song === my || song === fam) ? song : my || fam;
+let heard = null, my = null, fam = [], famWait = false, page = 0; // my: 내가 넣은 음악, fam: 담아 둔 가족 노래들
+const all = () => [...SONGS, ...fam, ...(my ? [my] : [])];
+const sound = o => o.fam ? mine.fetchSong(o, ac) : o.buffer || renderSong(o);
 async function preview(o) { // 고르는 동안 노래를 들려준다
   if (heard === o && src) return; heard = o;
-  try { const b = o.buffer || await renderSong(o); if (heard !== o || !['home', 'stand', 'song', 'level'].includes(state)) return; playBuf(b, true, o); heard = o; } catch (e) { console.error(e); }
+  try { const b = await sound(o); if (heard !== o || !['home', 'stand', 'song', 'level'].includes(state)) return; playBuf(b, true, o); heard = o; } catch (e) { console.error(e); }
 }
 function playBuf(buf, loop, o) {
   stopBuf(); src = ac.createBufferSource(); src.buffer = buf; const a = ac.createGain(); a.gain.value = loop ? 0.55 : 1; src.connect(a).connect(gain);
@@ -124,11 +125,16 @@ function hits(cap) {
 let state = 'home', stateT = 0, song = null, level = 'easy', calib = null, menu = null, loading = '', record = false, both = 0;
 const fx = []; // 터지는 조각과 글자
 function go(s) {
+  const was = state;
   state = s; stateT = performance.now(); menu = null;
-  if (s === 'song') menu = SONGS.map((o, i) => ({ lane: i, text: o.name, color: o.color, f: () => { song = o; go('level'); } })).concat({ lane: 3, text: extra() ? extra().name : '내 음악 넣기', color: '#7be08a', f: tap => { if (extra()) { song = extra(); go('level'); } else if (tap) $('file').click(); else resetMenu(); } });
+  if (s === 'song') { // 한 번에 세 곡씩, 네 번째 자리는 다음 노래들
+    const list = all(), pages = Math.ceil(list.length / 3); if (was !== 'song' && song) page = Math.max(0, Math.floor(list.indexOf(song) / 3)); page %= pages;
+    menu = list.slice(page * 3, page * 3 + 3).map((o, lane) => ({ lane, o, text: o.name, color: o.color, f: () => { song = o; go('level'); } }));
+    menu.push(pages > 1 ? { lane: 3, text: '다음', color: '#ffffff', f: () => { page++; go('song'); } } : { lane: 3, text: '내 음악 넣기', color: '#7be08a', f: tap => tap ? $('file').click() : resetMenu() });
+  }
   if (s === 'level') menu = [0, 1, 3].map((lane, i) => ({ lane, text: LEVELS[i][1], color: YEL, f: () => { level = LEVELS[i][0]; startSong(); } })).concat({ lane: 2, text: '뒤로', color: '#ffffff', f: () => go('song') });
   if (s === 'result') menu = [{ lane: 2, text: '한 번 더', color: YEL, f: startSong }, { lane: 3, text: '다른 노래', color: '#ffffff', f: () => go('song') }];
-  if (s === 'song') preview(song || SONGS[0]); if (s === 'level') preview(song);
+  if (s === 'song' && was !== 'song') preview(song || SONGS[0]); if (s === 'level') preview(song);
   if (s === 'calib') startCalib();
   if (menu) resetMenu();
 }
@@ -136,7 +142,7 @@ const resetMenu = () => menu.forEach(m => { m.by = PS.map(() => ({ hold: 0, arme
 async function startSong() {
   go('wait'); loading = '노래를 준비하고 있어요';
   try {
-    const buf = song.buffer || await renderSong(song); if (state !== 'wait') return;
+    const buf = await sound(song); if (state !== 'wait') return;
     let notes = chart(song, level);
     if (sit) { // 발 표적은 같은 쪽 손 표적으로 바꾼다
       const f = l => l > 3 ? l - 2 : l, got = new Set();
@@ -144,7 +150,7 @@ async function startSong() {
       for (const n of notes) if (n.pair && n.pair.length < 2) n.pair = null;
     }
     each(() => { P.notes = notes.map(n => ({ ...n, done: null, best: null })); P.play = { score: 0, combo: 0, max: 0, n: { perfect: 0, good: 0, ok: 0, miss: 0 }, errs: [] }; P.inside.forEach(i => { i.s = i.out = -9; }); }); go('play'); playBuf(buf, false, song);
-  } catch (e) { console.error(e); go('song'); }
+  } catch (e) { console.error(e); loading = '노래를 가져오지 못했어요'; setTimeout(() => { if (state === 'wait') go('song'); }, 2200); }
 }
 const WORD = { perfect: ['최고!', 1000], good: ['좋아!', 700], ok: ['아슬아슬!', 400] };
 function judge(n, kind, err) {
@@ -209,7 +215,7 @@ function updateMenu(dt) {
   let chosen = null;
   for (const m of menu) {
     const L = LANES[m.lane], b = m.by[P.i], on = P.body.on && [0, 1].some(j => P.limbs[j] && P.limbs[j].v > 0.35 && Math.hypot(P.limbs[j].x - L.x, P.limbs[j].y - L.y) < R * 1.1);
-    if (!on) { b.armed = true; b.hold = Math.max(0, b.hold - dt * 2); } else if (b.armed) { const was = b.hold; b.hold += dt / 1.2; if (state === 'song' && was <= 0.25 && b.hold > 0.25) { const o = SONGS[m.lane] || extra(); if (o) preview(o); } if (b.hold >= 1) chosen = m; }
+    if (!on) { b.armed = true; b.hold = Math.max(0, b.hold - dt * 2); } else if (b.armed) { const was = b.hold; b.hold += dt / 1.2; if (state === 'song' && was <= 0.25 && b.hold > 0.25) { if (m.o) preview(m.o); } if (b.hold >= 1) chosen = m; }
   }
   if (chosen) { ding(880, 0.2); chosen.f(); }
 }
@@ -380,8 +386,8 @@ let finder = null, queued = false, busy = false; // queued: 목록에서 고른 
 const say = t => { $('msg').textContent = t; };
 const mode = { body: store.get('mode') || 'sit', level: store.get('level') || 'easy', n: store.get('players') || '1' };
 function drawList() {
-  $('songs').replaceChildren(...SONGS.concat(fam || (famWait ? { wait: true } : []), my || { add: true }).map(o => {
-    const b = document.createElement('button'), n = document.createElement('b'); b.style.setProperty('--c', o === fam ? '#c59bff' : o.color || '#7be08a'); n.textContent = o.add ? '내 음악 넣기' : o.wait ? '노래 가져오는 중' : o.name; b.append(n); b.disabled = busy || !!o.wait;
+  $('songs').replaceChildren(...SONGS.concat(fam, famWait ? { wait: true } : [], my || { add: true }).map(o => {
+    const b = document.createElement('button'), n = document.createElement('b'); b.style.setProperty('--c', o.color || '#7be08a'); n.textContent = o.add ? '내 음악 넣기' : o.wait ? '노래 가져오는 중' : o.name; b.append(n); b.disabled = busy || !!o.wait;
     b.addEventListener('click', () => o.add ? $('file').click() : begin(o)); return b;
   }));
   $('more').hidden = !my; $('more').disabled = busy;
@@ -397,7 +403,7 @@ $('home').addEventListener('click', () => {
   $('home').hidden = true; $('list').hidden = false; drawList(); $('songs').firstChild.focus({ preventScroll: true });
   const show = () => { if (!$('list').hidden) drawList(); else if (state === 'song') go('song'); };
   mine.load().then(f => f && mine.makeSong(f, ac)).then(m => { if (m && !my) { my = m; show(); } }).catch(() => {});
-  famWait = true; mine.builtin().then(f => f && mine.makeSong(f, ac)).then(m => { if (m) { m.id = 'fam_' + m.name; fam = m; } }).catch(e => { console.error(e); say('가족 노래를 가져오지 못했어요. 인터넷을 확인하고 다시 열어 주세요.'); }).finally(() => { famWait = false; show(); });
+  famWait = true; mine.family().then(l => { fam = l; }).catch(e => { console.error(e); say('가족 노래를 가져오지 못했어요. 인터넷을 확인하고 다시 열어 주세요.'); }).finally(() => { famWait = false; show(); });
   drawList();
 });
 async function begin(o) {

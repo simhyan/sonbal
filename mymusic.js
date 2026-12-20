@@ -49,7 +49,7 @@ const db = () => new Promise((y, n) => { const r = indexedDB.open('sonbal', 1); 
 export async function save(file) { const d = await db(); await new Promise((y, n) => { const t = d.transaction('m', 'readwrite'); t.objectStore('m').put(file, 'last'); t.oncomplete = y; t.onerror = () => n(t.error); }); d.close(); }
 export async function load() { const d = await db(); const f = await new Promise((y, n) => { const q = d.transaction('m').objectStore('m').get('last'); q.onsuccess = () => y(q.result); q.onerror = () => n(q.error); }); d.close(); return f; }
 // ── 가족 링크 ── 주소의 # 뒤에 열쇠가 있다(# 뒤는 서버로 가지 않는다). 한 번 열면 이 브라우저가 기억한다.
-// family.bin은 그 열쇠로만 풀리는 잠긴 노래. 열쇠는 이 저장소에 절대 넣지 않는다.
+// family 폴더는 그 열쇠로만 풀리는 잠긴 노래와 목록. 열쇠는 이 저장소에 절대 넣지 않는다.
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname) && !new URLSearchParams(location.search).has('lock'), CHECK = '33217eecceab3e7b5f574649a36f51e10dbebdb7594fea71076efa4d11095917';
 const bytes = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 let key = null;
@@ -61,10 +61,22 @@ export async function unlock() {
   }
   return false;
 }
-export async function builtin() {
-  if (LOCAL) { const r = await fetch(encodeURI('내음악/neon.mp3')); return r.ok ? new File([await r.blob()], 'NEON.mp3') : null; }
-  if (!key) return null; const r = await fetch('family.bin?v=1'); if (!r.ok) throw new Error('family ' + r.status);
+// 가족 노래: 처음에는 목록만 받고, 노래는 고를 때 하나씩 받는다
+async function opened(name) {
+  const r = await fetch('family/' + name + '?v=2'); if (!r.ok) throw new Error('family ' + r.status);
   const d = await r.arrayBuffer(), k = await crypto.subtle.importKey('raw', key, 'AES-CBC', false, ['decrypt']);
-  const p = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: d.slice(0, 16) }, k, d.slice(16))), t = new TextDecoder(), n = p[7];
-  if (t.decode(p.subarray(0, 7)) !== 'SONBAL1') throw new Error('family key'); return new File([p.subarray(8 + n)], t.decode(p.subarray(8, 8 + n)) + '.mp3');
+  const p = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: d.slice(0, 16) }, k, d.slice(16)));
+  if (new TextDecoder().decode(p.subarray(0, 7)) !== 'SONBAL2') throw new Error('family key'); return p.slice(7);
+}
+export async function family() {
+  if (LOCAL) { const r = await fetch(encodeURI('내음악/목록.json')); return r.ok ? (await r.json()).map(o => ({ ...o, fam: true })) : []; }
+  return key ? JSON.parse(new TextDecoder().decode(await opened('list.bin'))).map(o => ({ ...o, fam: true })) : [];
+}
+const loads = {}; let kept = null;
+export function fetchSong(o, ac) { // 풀어 둔 소리는 커서 한 곡만 남긴다
+  if (o.buffer) { kept = o; return Promise.resolve(o.buffer); }
+  return loads[o.id] ||= (async () => {
+    const data = LOCAL ? await (await fetch(encodeURI('내음악/' + o.local))).blob() : await opened(o.file);
+    const { id, name, color, ...m } = await makeSong(new File([data], o.name + '.mp3'), ac); if (kept && kept !== o) kept.buffer = null; kept = Object.assign(o, m); return m.buffer;
+  })().finally(() => { delete loads[o.id]; });
 }
