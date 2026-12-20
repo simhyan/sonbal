@@ -1,6 +1,6 @@
-import { LEAD_IN, chart } from './song.js?v=080';
-import * as mine from './mymusic.js?v=080';
-import { loadPose, openCamera, track, setCount } from './pose.js?v=080';
+import { LEAD_IN, chart } from './song.js?v=081';
+import * as mine from './mymusic.js?v=081';
+import { loadPose, openCamera, track, setCount } from './pose.js?v=081';
 
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), video = $('cam');
 const Q = new URLSearchParams(location.search), SIM = Q.has('sim') ? +Q.get('sim') || 0 : null; // ?sim=0.2 : 카메라 없이 가짜 몸으로 시험
@@ -17,7 +17,7 @@ function layout() { // 앉아서 할 때는 몸 크기와 상관없이 화면의
   R = sit ? 0.55 : 0.4; const k = sit ? Math.min(1, (PS[0].w / 2 / U - 0.65) / 1.85) : 1;
   (sit ? SIT : STAND).forEach(([x, y], i) => { LANES[i].x = x * k; LANES[i].y = y; });
 }
-let motion = false; // 동작 방식: 공 대신 그림을 보고 팔 들기·옆으로 뻗기·다리 들기
+let motion = false; // 동작 방식: 공 대신 그림을 보고 손 위로(빨강)·손 옆으로(파랑)·발 옆으로(노랑)
 let PERFECT = 0.13, GOOD = 0.23, OK = 0.34; const LEADS = { easy: 2.6, normal: 2.2, hard: 1.8 }; // 공이 화면 끝에서 표적까지 오는 시간(초)
 const LEVELS = [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']];
 
@@ -107,7 +107,7 @@ function sitPose(p, cap, now) {
   const hand = (w, i, k) => ({ x: ((p[w].x + p[i].x + p[k].x) / 3 - P.body.x) / P.body.T, y: ((p[w].y + p[i].y + p[k].y) / 3 - P.body.y) / P.body.T, v: p[w].v }), no = { x: 0, y: 50, v: 0 };
   P.limbs = [hand(15, 19, 17), hand(16, 20, 18), no, no]; moving() ? moves(p, cap) : hits(cap); P.prev = { l: P.limbs, cap };
 }
-// 동작 알아보기: 손이 닿은 점이 아니라 팔다리의 방향을 본다. 자리 0·1 팔 들기, 2·3 옆으로 뻗기, 4·5 다리 들기(짝수가 화면 왼쪽)
+// 동작 알아보기: 손이 닿은 점이 아니라 팔다리의 방향을 본다. 자리 0·1 팔 들기, 2·3 손 옆으로, 4·5 발 옆으로(짝수가 화면 왼쪽)
 function moves(p, cap) {
   const mx = (p[11].x + p[12].x - p[23].x - p[24].x) / 2, my = (p[11].y + p[12].y - p[23].y - p[24].y) / 2, T = Math.hypot(mx, my), sw = Math.max(Math.hypot(p[11].x - p[12].x, p[11].y - p[12].y), T * 0.5); if (sw < 0.02) return;
   P.bones = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].reduce((o, i) => { o[i] = { x: (p[i].x - P.body.x) / P.body.T, y: (p[i].y - P.body.y) / P.body.T, v: p[i].v }; return o; }, {});
@@ -115,7 +115,8 @@ function moves(p, cap) {
   for (const k of [0, 1]) {
     const S = p[11 + k], w = p[15 + k], up = P.inside[k].in, side = P.inside[2 + k].in, dx = (w.x - S.x) * (k ? 1 : -1) / sw, dy = (w.y - S.y) / sw;
     if (w.v >= 0.25) { set(k, dy < (up ? -0.5 : -0.8)); set(2 + k, side ? dx > 0.65 && Math.abs(dy) < 0.85 : dx > 0.95 && Math.abs(dy) < 0.6); }
-    const f = p[27 + k], o = p[28 - k], leg = P.inside[4 + k].in; if (!sit && f.v >= 0.25 && o.v >= 0.25) set(4 + k, (o.y - f.y) / T > (leg ? 0.13 : 0.25));
+    // 발은 자기 쪽 골반에서 옆으로 얼마나 나갔는지 본다. 양발을 같이 벌리고 선 것은 동작이 아니다
+    const out = q => (p[27 + q].x - p[23 + q].x) * (q ? 1 : -1) / T, f = out(k), o = out(1 - k), leg = P.inside[4 + k].in; if (!sit && p[27 + k].v >= 0.25 && p[28 - k].v >= 0.25) set(4 + k, f > (leg ? 0.36 : 0.55) && f - o > (leg ? 0.03 : 0.15));
   }
   if (!src) return; const s = songAt(cap) - offset; let best = null, be = 0, kind = null;
   for (const n of P.notes) {
@@ -314,7 +315,7 @@ function figure(x, y, s, lanes) {
   g.lineCap = g.lineJoin = 'round'; line('#fff', 0.12, [0, -0.14], [0, 0.12]); circ(x, y - 0.29 * s, s * 0.095); g.fillStyle = '#fff'; g.fill();
   for (const k of [0, 1]) {
     const o = k ? 1 : -1, a = [o * 0.05, -0.14], h = [o * 0.04, 0.12];
-    if (has(4 + k)) line(YEL, 0.11, h, [o * 0.24, 0.1], [o * 0.27, 0.3]); else line('#fff', 0.075, h, [o * 0.07, 0.43]);
+    if (has(4 + k)) line(YEL, 0.11, h, [o * 0.34, 0.36]); else line('#fff', 0.075, h, [o * 0.07, 0.43]);
     if (has(k)) line(RED, 0.11, a, [o * 0.2, -0.24], [o * 0.22, -0.45]); else if (has(2 + k)) line(BLUE, 0.11, a, [o * 0.43, -0.14]); else line('#fff', 0.075, a, [o * 0.14, 0.1]);
   }
 }
@@ -487,7 +488,7 @@ const ready = () => { if (queued) { queued = false; startSong(); } else go('song
 if (SIM !== null) {
   setInterval(() => { const n = performance.now(); if (n - lastF > 60) tick(n); }, 33); // 창이 가려져 있어도 시험이 돌게
   const REST = [[-0.45, 0.1], [0.45, 0.1], [-0.25, 1.62], [0.25, 1.62]]; window.simPick = null; window.simSkip = [0, 0]; window.simGone = -1; // simGone: 안 보이는 사람
-  const aim = l => moving() ? [[-0.6, -2], [0.6, -2], [-1.4, -1], [1.4, -1], [-0.7, 1.1], [0.7, 1.1]][l] : [LANES[l].x, LANES[l].y];
+  const aim = l => moving() ? [[-0.6, -2], [0.6, -2], [-1.4, -1], [1.4, -1], [-(window.simLeg || 1.2), 1.4], [window.simLeg || 1.2, 1.4]][l] : [LANES[l].x, LANES[l].y];
   setInterval(() => {
     const now = performance.now(), list = [];
     each(me => {
