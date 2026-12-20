@@ -1,0 +1,143 @@
+// 테니스: 공이 오면 손을 휘둘러 넘긴다. 캐릭터는 저절로 공 쪽으로 뛰고, 팔은 내 팔을 그대로 따라 한다
+// 자리: x 옆, z 앞뒤(0이 그물, 0번은 -Z, 1번은 +Z), h 높이(미터). 1번 사람의 화면에서는 x와 z를 뒤집어 본다
+const Z = 8, BACK = 6.5, EYE = 2.57, FOC = 1.95, WIDE = 3, BOUNCE = 0.62, GOAL = 5, TAU = Math.PI * 2;
+const JOINTS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+const IDLE = { 0: [0, -0.55], 11: [-0.36, 0], 12: [0.36, 0], 13: [-0.55, 0.45], 14: [0.55, 0.45], 15: [-0.3, 0.75], 16: [0.45, 0.7], 23: [-0.2, 1], 24: [0.2, 1], 25: [-0.27, 1.72], 26: [0.27, 1.72], 27: [-0.32, 2.45], 28: [0.32, 2.45] }; // 어깨 가운데가 0, 몸통 길이가 1
+const SHIRT = [['#ff6b78', '#c42f45'], ['#4fc0ff', '#1c74b8']];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sgn = i => i ? -1 : 1;
+
+export function makeTennis({ g, text, size, spark, hitSound, bounceSound, pointSound, store }) {
+  let m = null, extra = +(store.get('swingExtra') || 0.05); // extra: 공을 보고 휘두르기까지 늦는 만큼. 치면서 조금씩 맞춰진다
+  const actor = (cpu, i) => ({ i, cpu, x: 0, goal: 0, vx: 0, hand: 16, pose: copy(IDLE), want: copy(IDLE), T: 0, was: null, cool: 0, swing: -9, seen: 0 });
+  const copy = o => Object.fromEntries(JOINTS.map(k => [k, [...o[k]]]));
+
+  function start(n, level) {
+    m = { level, a: [actor(false, 0), actor(n < 2, 1)], score: [0, 0], phase: 'ready', t: 0, server: 0, turn: 0, rally: 0, best: 0, ball: null, over: false, won: -1, late: 0 };
+  }
+  const base = () => ({ easy: 2.5, normal: 2.05, hard: 1.65 })[m.level];
+  const windowNow = () => ({ easy: 0.5, normal: 0.4, hard: 0.3 })[m.level] * Math.max(0.6, 0.97 ** m.rally);
+
+  // ── 공 ──
+  function ballAt(s) {
+    const b = m.ball; if (!b) return null;
+    if (b.held) { const a = m.a[m.server], k = sgn(m.server); return { x: a.x + k * (a.hand === 16 ? 0.55 : -0.55), z: -k * (Z - 0.3), h: 1 + Math.abs(Math.sin(s * 3.2)) * 0.55 }; }
+    const u = clamp((s - b.t0) / b.D, 0, 1.7), p = { x: b.x0 + (b.x1 - b.x0) * u, z: b.z0 + (b.z1 - b.z0) * u };
+    if (u < BOUNCE) { const v = u / BOUNCE; p.h = b.h0 * (1 - v) + 4 * b.A * v * (1 - v); } else { const v = (u - BOUNCE) / (1 - BOUNCE); p.h = b.h1 * v + 1.5 * v * (1 - v); }
+    p.h = Math.max(0.08, p.h); return p;
+  }
+  function shoot(i, s, kind, dir) { // kind: strong 세게, normal, weak 살살. dir: 치는 사람이 볼 때 -1 왼쪽, 1 오른쪽, 0 가운데
+    const p = ballAt(s), j = 1 - i, r = Math.random(), x1 = sgn(i) * (dir ? dir * (1.2 + r * 0.9) : (r - 0.5) * 1.4), far = Math.abs(x1 - m.a[j].x) > 1.8;
+    const D = Math.max(m.level === 'easy' ? 1.35 : 1.05, base() * 0.965 ** m.rally * { strong: 0.8, normal: 1, weak: 1.18 }[kind] * (far ? 0.93 : 1));
+    m.ball = { from: i, to: j, t0: s, D, x0: p.x, z0: p.z, h0: p.h, x1, z1: sgn(i) * Z, h1: 0.95 + Math.random() * 0.25, A: { strong: 1.75, normal: 2.3, weak: 3.4 }[kind], kind, bounced: false, miss: false };
+    m.phase = 'rally'; m.rally++; m.best = Math.max(m.best, m.rally); m.a[i].goal = m.a[i].x * 0.4;
+    const a = m.a[j]; a.goal = clamp(x1 - sgn(j) * (a.hand === 16 ? 0.8 : -0.8), -2.6, 2.6);
+    if (a.cpu) m.ball.miss = Math.random() < { easy: 0.3, normal: 0.2, hard: 0.1 }[m.level] + (kind === 'strong' ? 0.13 : 0) + (far ? 0.1 : 0) + m.rally * 0.012;
+    hitSound(kind === 'strong'); spark(i, p, kind === 'strong' ? '딱!' : '', kind === 'strong' ? 14 : 6);
+  }
+  function point(i, s) { m.score[i]++; m.won = i; m.phase = 'point'; m.t = s; m.rally = 0; pointSound(m.a[i].cpu); }
+
+  // ── 휘두르기 ── 손이 빠르게 움직이기 시작한 때를 친 때로 본다
+  function pose(i, p, cap, sit, s) {
+    if (!m) return; const a = m.a[i], cx = (p[11].x + p[12].x) / 2, cy = (p[11].y + p[12].y) / 2;
+    const raw = sit ? Math.hypot(p[11].x - p[12].x, p[11].y - p[12].y) / 0.72 : Math.hypot(cx - (p[23].x + p[24].x) / 2, cy - (p[23].y + p[24].y) / 2); if (raw < 0.03) return;
+    a.T = a.T ? a.T + (raw - a.T) * 0.1 : raw; const at = k => [(p[k].x - cx) / a.T, (p[k].y - cy) / a.T]; a.seen = cap;
+    for (const k of JOINTS) if (!(sit && k > 22) && p[k].v >= 0.2) a.want[k] = at(k).map(v => clamp(v, -3, 3));
+    const now = { cap, 15: p[15].v >= 0.15 ? at(15) : null, 16: p[16].v >= 0.15 ? at(16) : null }, was = a.was;
+    if (!was || cap - was.cap > 280) { a.was = now; return; } if (cap - was.cap < 12) return;
+    const dt = (cap - was.cap) / 1000; let best = null;
+    for (const k of [15, 16]) { if (!now[k]) { now[k] = was[k]; continue; } if (!was[k]) continue; const dx = (now[k][0] - was[k][0]) / dt, dy = (now[k][1] - was[k][1]) / dt, v = Math.hypot(dx, dy); if (v > 4.5 && (!best || v > best.v)) best = { k, v, dx }; }
+    a.was = now; if (best && s > a.cool) swing(i, best, s);
+  }
+  function swing(i, w, s) {
+    const a = m.a[i], dir = Math.abs(w.dx) < w.v * 0.45 ? 0 : Math.sign(w.dx); a.cool = s + 0.35; a.hand = w.k; a.swing = s;
+    if (m.phase === 'serve' && m.server === i && m.now - m.t > 0.8) { shoot(i, m.now, 'normal', dir); a.cool = s + 0.6; return; }
+    const b = m.ball; if (m.phase !== 'rally' || b.to !== i) return;
+    const e = s - extra - (b.t0 + b.D), W = windowNow(); if (Math.abs(e) > W) { if (e > 0 && e < 1) { extra = clamp(extra + e * 0.25, -0.15, 0.4); store.set('swingExtra', extra.toFixed(3)); } return; } // 늘 늦으면 다음 공부터 더 기다려 준다
+    extra = clamp(extra + e * 0.12, -0.15, 0.4); store.set('swingExtra', extra.toFixed(3));
+    shoot(i, m.now, Math.abs(e) < W * 0.35 || w.v > 11 ? 'strong' : Math.abs(e) > W * 0.75 ? 'weak' : 'normal', dir); a.cool = s + 0.6;
+  }
+
+  // ── 진행 ──
+  function serve(s) { m.phase = 'serve'; m.t = s; m.server = m.turn++ % 2; m.rally = 0; m.ball = { held: true }; m.a.forEach(a => { a.goal = 0; }); }
+  function update(s, dt, lead, lag) { // lag: 화면과 카메라가 늦는 만큼
+    m.now = s; const b = m.ball;
+    for (const a of m.a) { const to = clamp((a.goal - a.x) * 5, -4.2, 4.2); a.vx += (to - a.vx) * Math.min(1, dt * 10); a.x += a.vx * dt; if (a.cpu) cpuPose(a, s); const k = 1 - Math.exp(-dt * 22); for (const j of JOINTS) for (const q of [0, 1]) a.pose[j][q] += (a.want[j][q] - a.pose[j][q]) * k; }
+    if (m.phase === 'ready') { if (s > lead) serve(s); }
+    else if (m.phase === 'serve') { const a = m.a[m.server], t = s - m.t; if (a.cpu) { if (t > 1.5 && a.swing < m.t) a.swing = s; if (t > 1.7) shoot(m.server, s, 'normal', Math.random() < 0.5 ? -1 : 1); } else if (t > 7) shoot(m.server, s, 'weak', 0); }
+    else if (m.phase === 'rally') {
+      if (!b.bounced && s > b.t0 + b.D * BOUNCE) { b.bounced = true; bounceSound(); }
+      const a = m.a[b.to], hit = b.t0 + b.D;
+      if (a.cpu) { if (s > hit - 0.18 && a.swing < b.t0) a.swing = s + (b.miss ? 0.12 : 0); if (!b.miss && s >= hit) shoot(b.to, s, Math.random() < { easy: 0.05, normal: 0.2, hard: 0.4 }[m.level] ? 'strong' : 'normal', [-1, 0, 1][Math.random() * 3 | 0]); else if (b.miss && s > hit + 0.35) point(b.from, s); }
+      else if (s > hit + windowNow() + extra + lag + 0.12) point(b.from, s);
+    } else if (m.phase === 'point' && s - m.t > 1.9) { if (Math.max(...m.score) >= GOAL) m.over = true; else serve(s); }
+  }
+  function cpuPose(a, s) {
+    const t = (s - a.swing) / 0.42, w = a.want; for (const k of JOINTS) w[k] = [...IDLE[k]]; const bob = Math.sin(s * 5) * 0.03; w[16][1] += bob; w[15][1] += bob;
+    if (t > 0 && t < 1.5) { const k = clamp(t, 0, 1); w[16] = k < 0.3 ? [1.2, 0.15] : [1.2 - (k - 0.3) / 0.7 * 1.8, 0.15 - (k - 0.3) / 0.7 * 0.4]; w[14] = [(w[16][0] + 0.36) / 2 + 0.1, w[16][1] / 2 + 0.2]; }
+  }
+
+  // ── 그리기 ──
+  let v = null; // 지금 그리는 사람의 화면
+  const proj = (x, h, z) => { const k = sgn(v.i), d = Math.max(1.1, z * k + Z + BACK), f = FOC * v.H / d; return [v.cx + x * k * f * v.wide, v.H * 0.16 + (EYE - h) * f, f]; };
+  const circ = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, TAU); };
+  const poly = (c, pts) => { g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.closePath(); g.fillStyle = c; g.fill(); };
+  const stroke = (c, w, pts) => { g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
+  function setView(i) { const { H, w, cx, x0 } = size(i); v = { i, H, w, cx, x0, wide: Math.min(1, w / 2 / (H * 1.0)) }; }
+  function court() {
+    const { H, w, x0 } = v, hz = H * 0.16, flat = (x1, z1, x2, z2, c) => poly(c, [proj(x1, 0, z1), proj(x2, 0, z1), proj(x2, 0, z2), proj(x1, 0, z2)]), k = sgn(v.i);
+    let q = g.createLinearGradient(0, 0, 0, hz * 1.6); q.addColorStop(0, '#1b2f5c'); q.addColorStop(1, '#4a6aa6'); g.fillStyle = q; g.fillRect(x0, 0, w, hz * 1.7);
+    const r = H * 0.0105; for (let row = 0; row < 8; row++) for (let i = 0; i < w / (r * 2.7) + 1; i++) { const n = (i * 73 + row * 151 + i * row * 31) % 97; if (n < 12) continue; circ(x0 + (i + row % 2 / 2) * r * 2.7, hz * 0.34 + row * r * 1.75, r); g.fillStyle = ['#e8b48f', '#f3d1b3', '#c98d6a', '#ff8d98', '#8fd0ff', '#ffe08a', '#d7dcec'][n % 7]; g.globalAlpha = 0.35 + row * 0.06; g.fill(); } g.globalAlpha = 1; // 관중
+    q = g.createLinearGradient(0, hz * 1.25, 0, H); q.addColorStop(0, '#2c7a58'); q.addColorStop(1, '#3f9c70'); g.fillStyle = q; g.fillRect(x0, hz * 1.72, w, H);
+    g.fillStyle = '#16305f'; g.fillRect(x0, hz * 1.25, w, hz * 0.5); // 뒤쪽 벽
+    const a = proj(0, 0, k * Z), b = proj(0, 0, -k * Z); q = g.createLinearGradient(0, a[1], 0, b[1]); q.addColorStop(0, '#2a68b4'); q.addColorStop(1, '#3f86d6'); flat(-WIDE, -Z, WIDE, Z, q);
+    const L = 0.07, line = (x1, z1, x2, z2) => flat(x1, z1, x2, z2, '#f4f8ff'); for (const x of [-WIDE, WIDE]) line(x - L, -Z - L * 2, x + L, Z + L * 2); for (const x of [-WIDE * 0.76, WIDE * 0.76]) line(x - L * 0.7, -Z, x + L * 0.7, Z); for (const z of [-Z, Z]) line(-WIDE - L, z - L * 2, WIDE + L, z + L * 2); for (const z of [-4.3, 4.3]) line(-WIDE * 0.76, z - L * 1.6, WIDE * 0.76, z + L * 1.6); line(-L, -4.3, L, 4.3);
+  }
+  function net() {
+    const N = WIDE + 0.45, [x1, y1] = proj(-N, 1, 0), [x2, y2] = proj(N, 0, 0), x = Math.min(x1, x2), w = Math.abs(x2 - x1), h = y2 - y1;
+    g.fillStyle = 'rgba(12,24,52,.28)'; g.fillRect(x, y1, w, h); g.beginPath(); const s = v.H * 0.017; for (let i = s; i < w; i += s) { g.moveTo(x + i, y1); g.lineTo(x + i, y2); } for (let j = s; j < h; j += s) { g.moveTo(x, y1 + j); g.lineTo(x + w, y1 + j); } g.lineWidth = v.H * 0.002; g.strokeStyle = 'rgba(255,255,255,.4)'; g.stroke();
+    g.fillStyle = '#fff'; g.fillRect(x, y1 - h * 0.05, w, h * 0.13); g.fillStyle = '#20345f'; for (const q of [x, x + w]) g.fillRect(q - h * 0.04, y1 - h * 0.1, h * 0.08, h * 1.13);
+  }
+  function person(a, s) { // 내 쪽은 뒷모습, 상대는 앞모습
+    const mine = a.i === v.i, [x, gy, f] = proj(a.x, 0, -sgn(a.i) * Z), u = f * 0.45 * (mine ? 1 : 1.75), o = mine ? 1 : -1, [c1, c2] = SHIRT[a.i], P = copy(a.pose);
+    const run = Math.abs(a.vx) > 0.6, ph = s * 13; if (run) for (const k of [0, 1]) { const q = Math.sin(ph + k * Math.PI); P[25 + k] = [P[23 + k][0] + q * 0.22, 1.66]; P[27 + k] = [P[23 + k][0] + q * 0.5, 2.45 - Math.max(0, Math.cos(ph + k * Math.PI)) * 0.4]; }
+    const low = Math.max(P[27][1], P[28][1], 2.2), top = gy - (low + 0.08) * u, at = k => [x + P[k][0] * o * u, top + P[k][1] * u];
+    g.fillStyle = 'rgba(8,20,40,.3)'; g.beginPath(); g.ellipse(x, gy, u * 0.75, u * 0.14, 0, 0, TAU); g.fill(); g.lineCap = g.lineJoin = 'round';
+    const limb = (ids, c, w) => { const pts = ids.map(at); stroke('rgba(20,30,60,.55)', u * (w + 0.06), pts); stroke(c, u * w, pts); };
+    const skin = '#f0bd97';
+    for (const k of [0, 1]) { limb([23 + k, 25 + k, 27 + k], skin, 0.19); const [h, n] = [at(23 + k), at(25 + k)], mid = [h[0] + (n[0] - h[0]) * 0.6, h[1] + (n[1] - h[1]) * 0.6]; stroke('#fff', u * 0.3, [h, mid]); const t = at(27 + k); stroke('#fff', u * 0.17, [[t[0] - u * 0.05, t[1] + u * 0.02], [t[0] + u * 0.05, t[1] + u * 0.02]]); }
+    const [A, B, C, D] = [at(11), at(12), at(24), at(23)], q = g.createLinearGradient(A[0], A[1], B[0], D[1]); q.addColorStop(0, c1); q.addColorStop(1, c2);
+    g.beginPath(); [A, B, C, D].forEach(([a1, b1], i) => g[i ? 'lineTo' : 'moveTo'](a1, b1)); g.closePath(); g.lineWidth = u * 0.26; g.strokeStyle = 'rgba(20,30,60,.55)'; g.stroke(); g.lineWidth = u * 0.2; g.strokeStyle = g.fillStyle = q; g.stroke(); g.fill();
+    if (mine) { g.fillStyle = '#fff'; g.font = `${Math.round(u * 0.55)}px Jua,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(a.i + 1, (A[0] + B[0]) / 2, top + u * 0.5); }
+    const hd = at(0), hx = (A[0] + B[0]) / 2 + (hd[0] - (A[0] + B[0]) / 2) * 0.6, hy = top - u * 0.48, r = u * 0.3; stroke(skin, u * 0.2, [[(A[0] + B[0]) / 2, top], [hx, hy]]);
+    circ(hx, hy, r * 1.08); g.fillStyle = 'rgba(20,30,60,.55)'; g.fill(); const hq = g.createRadialGradient(hx - r * 0.3, hy - r * 0.3, r * 0.1, hx, hy, r); hq.addColorStop(0, '#ffdcc0'); hq.addColorStop(1, '#e5a97f'); circ(hx, hy, r); g.fillStyle = mine ? '#4a3226' : hq; g.fill();
+    g.beginPath(); g.arc(hx, hy - r * 0.08, r * 1.06, Math.PI, 0); g.closePath(); g.fillStyle = c1; g.fill(); if (mine) { g.fillStyle = skin; g.beginPath(); g.ellipse(hx, hy + r * 0.85, r * 0.5, r * 0.22, 0, 0, TAU); g.fill(); } else { stroke(c2, r * 0.22, [[hx - r * 0.75, hy - r * 0.08], [hx + r * 0.75, hy - r * 0.08]]); g.fillStyle = '#2b2430'; for (const e of [-1, 1]) { circ(hx + e * r * 0.36, hy + r * 0.28, r * 0.11); g.fill(); } g.beginPath(); g.arc(hx, hy + r * 0.42, r * 0.28, 0.2, Math.PI - 0.2); g.lineWidth = r * 0.1; g.strokeStyle = '#8c3d35'; g.stroke(); }
+    for (const k of [0, 1]) {
+      limb([11 + k, 13 + k, 15 + k], skin, 0.16); const [sh, el] = [at(11 + k), at(13 + k)]; stroke(c1, u * 0.23, [sh, [sh[0] + (el[0] - sh[0]) * 0.45, sh[1] + (el[1] - sh[1]) * 0.45]]);
+      if (a.hand === 15 + k) { // 라켓은 팔뚝 방향으로
+        const w = at(15 + k); let dx = w[0] - el[0], dy = w[1] - el[1], n = Math.hypot(dx, dy); if (n < u * 0.08) { dx = 0; dy = -1; n = 1; } dx /= n; dy /= n; const hc = [w[0] + dx * u * 0.78, w[1] + dy * u * 0.78], an = Math.atan2(dy, dx);
+        stroke('#2a2f45', u * 0.1, [w, [w[0] + dx * u * 0.42, w[1] + dy * u * 0.42]]); g.save(); g.translate(...hc); g.rotate(an); g.beginPath(); g.ellipse(0, 0, u * 0.4, u * 0.3, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.28)'; g.fill(); g.save(); g.clip(); g.beginPath(); for (let i = -4; i < 5; i++) { g.moveTo(i * u * 0.1, -u); g.lineTo(i * u * 0.1, u); g.moveTo(-u, i * u * 0.1); g.lineTo(u, i * u * 0.1); } g.lineWidth = u * 0.012; g.strokeStyle = '#fff'; g.stroke(); g.restore(); g.lineWidth = u * 0.075; g.strokeStyle = '#ffd23e'; g.beginPath(); g.ellipse(0, 0, u * 0.4, u * 0.3, 0, 0, TAU); g.stroke(); g.restore();
+      }
+      circ(...at(15 + k), u * 0.11); g.fillStyle = skin; g.fill();
+    }
+  }
+  function ball(p, s) {
+    const [x, y, f] = proj(p.x, p.h, p.z), r = f * 0.125, b = m.ball;
+    if (m.phase === 'rally') for (let i = 6; i > 0; i--) { const q = ballAt(s - i * 0.028); if (s - i * 0.028 < b.t0) continue; const [a, c, e] = proj(q.x, q.h, q.z); circ(a, c, e * 0.125 * (1 - i * 0.1)); g.fillStyle = `rgba(226,250,90,${0.26 - i * 0.035})`; g.fill(); }
+    if (m.phase === 'rally' && b.to === v.i && Math.abs(s - b.t0 - b.D) < windowNow()) { circ(x, y, r * 1.5); g.lineWidth = r * 0.28; g.strokeStyle = '#fff'; g.stroke(); } // 지금 치면 된다는 표시
+    const q = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r); q.addColorStop(0, '#fbffc9'); q.addColorStop(0.5, '#dcf53c'); q.addColorStop(1, '#9dbb14'); circ(x, y, r); g.fillStyle = q; g.fill(); g.save(); circ(x, y, r); g.clip(); circ(x + r * 1.05, y - r * 0.5, r * 0.95); g.lineWidth = r * 0.13; g.strokeStyle = 'rgba(255,255,255,.9)'; g.stroke(); g.restore();
+  }
+  function draw(i, s) {
+    setView(i); const k = sgn(i), b = ballAt(s), d = b ? b.z * k + Z + BACK : 99, { H, cx, w } = v; court();
+    if (b) { const [x, y, f] = proj(b.x, 0, b.z); g.fillStyle = 'rgba(8,20,40,.35)'; g.beginPath(); g.ellipse(x, y, f * 0.15, f * 0.05, 0, 0, TAU); g.fill(); }
+    person(m.a[1 - i], s); if (b && d > Z + BACK) ball(b, s); net(); const front = d <= BACK || m.phase === 'rally' && m.ball.to === i; // 오는 공은 내 캐릭터에 가리지 않게
+    if (b && d <= Z + BACK && !front) ball(b, s); person(m.a[i], s); if (b && d <= Z + BACK && front) ball(b, s);
+    const a = m.score[i], o = m.score[1 - i]; text(`${a} : ${o}`, cx, H * 0.085, H * 0.13, a > o ? '#ffd23e' : '#fff', 'center', w * 0.4);
+    if (m.phase === 'serve' && m.server === i && s - m.t > 0.5) text('손을 휘둘러 서브!', cx, H * 0.41, H * 0.085, '#ffd23e', 'center', w * 0.9);
+    if (m.phase === 'point') text(m.won === i ? (a >= GOAL ? '이겼어요!' : '1점!') : '아까워요!', cx, H * 0.45, H * (m.won === i ? 0.17 : 0.12), m.won === i ? '#ffd23e' : '#fff', 'center', w * 0.9);
+  }
+  return {
+    start, pose, update, draw, get m() { return m; }, get over() { return !!m?.over; }, get extra() { return extra; },
+    where(i, p) { setView(i); return proj(p.x, p.h, p.z); },
+    due(i) { if (!m) return null; return m.phase === 'serve' && m.server === i ? m.t + 1.3 : m.phase === 'rally' && m.ball.to === i ? m.ball.t0 + m.ball.D : null; }, // 시험용: 칠 때
+  };
+}

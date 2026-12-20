@@ -20,7 +20,7 @@ button{font:inherit;font-size:min(9vh,30px);border:0;border-radius:16px;padding:
 .btns{display:flex;flex-wrap:wrap;gap:12px}
 #list{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;gap:min(2.2vh,16px);padding:max(8px,2vh) max(24px,env(safe-area-inset-right)) max(12px,3vh) max(24px,env(safe-area-inset-left));background:#10224a;touch-action:pan-y}
 #list[hidden]{display:none}
-.head{display:flex;justify-content:space-between;align-items:center;gap:16px}#rand{font-size:min(7vh,26px);min-height:48px;padding:.3em 1em;flex:none}
+.head{display:flex;justify-content:space-between;align-items:center;gap:16px}.head .opts button{padding:.3em .55em}.head h2{font-size:min(8vh,34px);flex:none}#rand{font-size:min(6vh,24px);min-height:48px;padding:.3em 1em;flex:none}
 h2{margin:0;font-weight:400;font-size:min(9vh,40px);line-height:1.1;color:#ffd23e}
 .opts{display:flex;flex-wrap:wrap;gap:8px 14px}.opts span{display:flex;border-radius:12px;overflow:hidden;background:#24396b}
 .opts button{font-size:18px;min-height:44px;padding:.3em .7em;border-radius:0;background:none;color:#dfe6f7}.opts button[aria-pressed=true]{background:#fff;color:#10224a}
@@ -51,10 +51,10 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
   <button id="start">눌러서 시작</button></div>
 </div>
 <div id="list" hidden>
-  <div class="head"><h2>노래를 골라요</h2><div class="opts"><span role="group" aria-label="놀이 고르기"><button data-k="play" data-v="move">동작 따라 하기</button><button data-k="play" data-v="ball">공 치기</button><button data-k="play" data-v="bubble">방울 터뜨리기</button></span></div><button id="rand">랜덤으로 계속</button></div>
+  <div class="head"><h2>노래를 골라요</h2><div class="opts"><span role="group" aria-label="놀이 고르기"><button data-k="play" data-v="move">동작 따라 하기</button><button data-k="play" data-v="ball">공 치기</button><button data-k="play" data-v="bubble">방울 터뜨리기</button><button data-k="play" data-v="tennis">테니스</button></span></div><button id="rand">랜덤으로 계속</button></div>
   <div class="opts"><span role="group" aria-label="사람 수"><button data-k="n" data-v="1">혼자</button><button data-k="n" data-v="2">둘이</button></span><span role="group" aria-label="하는 방법"><button data-k="body" data-v="sit">앉아서 손만</button><button data-k="body" data-v="stand">서서 손발로</button></span><span role="group" aria-label="난이도"><button data-k="level" data-v="easy">쉬움</button><button data-k="level" data-v="normal">보통</button><button data-k="level" data-v="hard">어려움</button></span></div>
   <div id="songs"></div>
   <div class="foot"><div id="msg" role="status"></div><button id="more" hidden>다른 음악 넣기</button></div>
 </div>
-<script type="module" src="game.js?v=085"></script>
+<script type="module" src="game.js?v=086"></script>
 </body></html>

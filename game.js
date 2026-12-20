@@ -1,6 +1,7 @@
-import { LEAD_IN, chart } from './song.js?v=085';
-import * as mine from './mymusic.js?v=085';
-import { loadPose, openCamera, track, setCount } from './pose.js?v=085';
+import { LEAD_IN, chart } from './song.js?v=086';
+import * as mine from './mymusic.js?v=086';
+import { makeTennis } from './tennis.js?v=086';
+import { loadPose, openCamera, track, setCount } from './pose.js?v=086';
 
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), video = $('cam');
 const Q = new URLSearchParams(location.search), SIM = Q.has('sim') ? +Q.get('sim') || 0 : null; // ?sim=0.2 : 카메라 없이 가짜 몸으로 시험
@@ -19,6 +20,7 @@ function layout() { // 앉아서 할 때는 몸 크기와 상관없이 화면의
 }
 let motion = false; // 동작 방식: 공 대신 그림을 보고 손 위로(빨강)·손 옆으로(파랑)·발 옆으로(노랑)
 let bubble = false; // 방울 놀이: 위에서 떨어지는 방울을 몸 아무 데로나 터뜨린다
+let tennis = false; const rallying = () => tennis && state === 'play';
 const popping = () => bubble && state === 'play';
 let PERFECT = 0.13, GOOD = 0.23, OK = 0.34; const LEADS = { easy: 2.6, normal: 2.2, hard: 1.8 }; // 공이 화면 끝에서 표적까지 오는 시간(초)
 const LEVELS = [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']];
@@ -111,14 +113,14 @@ function onBody(p, cap, aspect) {
     rel(mid(p[15], mid(p[19], p[17]), 0.8), p[15].v), rel(mid(p[16], mid(p[20], p[18]), 0.8), p[16].v),
     rel(mid(p[27], p[31], 0.5), p[27].v), rel(mid(p[28], p[32], 0.5), p[28].v),
   ];
-  popping() ? pops(p, cap) : moving() ? moves(p, cap) : hits(cap); P.prev = { l: P.limbs, cap };
+  rallying() ? TN.pose(P.i, p, cap, sit, songAt(cap) - offset) : popping() ? pops(p, cap) : moving() ? moves(p, cap) : hits(cap); P.prev = { l: P.limbs, cap };
 }
 function sitAt() { const a = P.body.aspect, s = Math.max(H, W / a); P.body.T = U / s; P.body.x = (P.cx - (W - s * a) / 2) / s; P.body.y = (CY - (H - s) / 2) / s; } // 앉아서: 화면의 정해진 자리
 function sitPose(p, cap, now) {
   if (!p) { if (now - P.body.seen > 600) { P.body.on = false; P.limbs = []; P.prev = null; P.inside.forEach(i => i.in = false); } return; }
   sitAt(); P.body.on = P.body.full = true; P.body.seen = now;
   const hand = (w, i, k) => ({ x: ((p[w].x + p[i].x + p[k].x) / 3 - P.body.x) / P.body.T, y: ((p[w].y + p[i].y + p[k].y) / 3 - P.body.y) / P.body.T, v: p[w].v }), no = { x: 0, y: 50, v: 0 };
-  P.limbs = [hand(15, 19, 17), hand(16, 20, 18), no, no]; popping() ? pops(p, cap) : moving() ? moves(p, cap) : hits(cap); P.prev = { l: P.limbs, cap };
+  P.limbs = [hand(15, 19, 17), hand(16, 20, 18), no, no]; rallying() ? TN.pose(P.i, p, cap, sit, songAt(cap) - offset) : popping() ? pops(p, cap) : moving() ? moves(p, cap) : hits(cap); P.prev = { l: P.limbs, cap };
 }
 // 동작 알아보기: 손이 닿은 점이 아니라 팔다리의 방향을 본다. 자리 0·1 팔 들기, 2·3 손 옆으로, 4·5 발 옆으로(짝수가 화면 왼쪽)
 function moves(p, cap) {
@@ -220,6 +222,18 @@ function drawBubbles(s) {
   }
 }
 
+// ── 테니스 ── 놀이는 tennis.js에 있고, 여기서는 소리와 화면만 이어 준다
+function thud(f, v, len, noise) { // 공 치는 소리
+  const t = ac.currentTime, o = ac.createOscillator(), a = ac.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.45, t + len); a.gain.setValueAtTime(v, t); a.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(a).connect(gain); o.start(t); o.stop(t + len);
+  if (!noise) return; const b = ac.createBuffer(1, ac.sampleRate * 0.05, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / d.length * 6) * noise; const s = ac.createBufferSource(); s.buffer = b; s.connect(gain); s.start(t);
+}
+const TN = makeTennis({
+  g, text, store, size: i => ({ H, w: PS[i].w, cx: PS[i].cx, x0: PS[i].x0 }),
+  spark(i, p, word, n) { PS.forEach((_, q) => { const [x, y, f] = TN.where(q, p), near = q === i ? 1 : 0.4; if (word && q === i) fx.push({ t: 0, life: 0.7, x, y: y - H * 0.06, text: word, ring: YEL, big: 1.3 }); for (let k = 0; k < n; k++) { const a = Math.random() * TAU, v = U * (1 + Math.random() * 2.4) * near; fx.push({ t: 0, life: 0.35 + Math.random() * 0.25, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, dot: k % 2 ? '#fff' : '#dcf53c', r: U * 0.06 * near }); } }); },
+  hitSound: hard => thud(hard ? 420 : 330, hard ? 0.45 : 0.3, 0.11, hard ? 0.3 : 0.15), bounceSound: () => thud(190, 0.16, 0.08, 0),
+  pointSound: cpu => (cpu ? [440, 370] : [660, 880, 1175]).forEach((f, i) => ding(f, 0.16, i * 0.1)),
+});
+
 // ── 진행 ──
 let state = 'home', stateT = 0, song = null, level = 'easy', calib = null, menu = null, loading = '', record = false, both = 0;
 const fx = []; // 터지는 조각과 글자
@@ -243,7 +257,7 @@ async function startSong() {
   go('wait'); loading = '노래를 준비하고 있어요';
   try {
     const buf = await sound(song); if (state !== 'wait') return;
-    let notes = bubble ? makeBubbles() : chart(song, level);
+    let notes = tennis ? [] : bubble ? makeBubbles() : chart(song, level);
     if (sit && !bubble) { // 발 표적은 같은 쪽 손 표적으로 바꾼다
       const f = l => l > 3 ? l - 2 : l, got = new Set();
       notes = notes.map(n => ({ ...n, lane: f(n.lane), pair: n.pair && [...new Set(n.pair.map(f))] })).filter(n => { const k = n.t + '_' + n.lane; return !got.has(k) && got.add(k); });
@@ -253,7 +267,7 @@ async function startSong() {
       const by = new Map(), gap = { easy: 1.2, normal: 0.85, hard: 0.6 }[level]; let last = -9; for (const n of notes) by.set(n.t, (by.get(n.t) || []).concat(n.lane));
       notes = [...by].filter(([t]) => t - last > gap - 0.03 && (last = t)).map(([t, lanes]) => ({ t, lane: lanes[0], lanes, pair: null }));
     }
-    each(() => { P.bones = null; P.inside.forEach(i => { i.in = false; }); P.notes = notes.map(n => ({ ...n, done: null, best: null })); P.play = { score: 0, combo: 0, max: 0, n: { perfect: 0, good: 0, ok: 0, miss: 0 }, errs: [], got: [0, 0, 0, 0] }; P.touch = null; P.inside.forEach(i => { i.s = i.out = -9; }); }); go('play'); playBuf(buf, false, song);
+    each(() => { P.bones = null; P.inside.forEach(i => { i.in = false; }); P.notes = notes.map(n => ({ ...n, done: null, best: null })); P.play = { score: 0, combo: 0, max: 0, n: { perfect: 0, good: 0, ok: 0, miss: 0 }, errs: [], got: [0, 0, 0, 0] }; P.touch = null; P.inside.forEach(i => { i.s = i.out = -9; }); }); if (tennis) TN.start(PS.length, level); go('play'); playBuf(buf, false, song);
   } catch (e) { console.error(e); loading = '노래를 가져오지 못했어요'; setTimeout(() => { if (state === 'wait') go('song'); }, 2200); }
 }
 const WORD = { perfect: ['최고!', 1000], good: ['좋아!', 700], ok: ['아슬아슬!', 400] };
@@ -276,7 +290,7 @@ function strike(lane, cap) {
   if (Math.abs(e) <= GOOD) judge(best, Math.abs(e) <= PERFECT ? 'perfect' : 'good', e); else if (e > 0) judge(best, 'ok', e); else best.best = e;
 }
 function updatePlay() {
-  const s = songAt(performance.now());
+  const s = songAt(performance.now()); if (tennis) return;
   if (bubble) { for (const n of P.notes) if (!n.done && s > n.t && bubbleAt(n, s).y > (H - CY) / U + 0.4) n.done = 'gone'; return; }
   for (const n of P.notes) if (!n.done && s > n.t + offset + OK + 0.25) {
     if (motion) { judge(n, 'miss', null); continue; }
@@ -287,6 +301,7 @@ function updatePlay() {
 function finish() {
   stopBuf(); let total = 0; const errs = [];
   each(() => {
+    if (tennis) { const a = TN.m.score[P.i], b = TN.m.score[1 - P.i]; P.play.score = a; P.res = { ...P.play, foe: b, stars: a > b ? (b > 3 ? 3 : b > 1 ? 4 : 5) : a >= 3 ? 2 : 1 }; return; }
     const p = P.play.n, acc = (p.perfect + p.good * 0.75 + p.ok * 0.45) / P.notes.length; total += P.play.score; errs.push(...P.play.errs);
     if (bubble) { const k = P.play.score / P.notes.reduce((a, n) => a + KINDS[n.k].pt, 0); P.res = { ...P.play, stars: k >= 0.65 ? 5 : k >= 0.5 ? 4 : k >= 0.35 ? 3 : k >= 0.18 ? 2 : 1 }; return; }
     P.res = { ...P.play, acc, stars: acc >= 0.9 ? 5 : acc >= 0.75 ? 4 : acc >= 0.55 ? 3 : acc >= 0.3 ? 2 : 1 };
@@ -294,7 +309,8 @@ function finish() {
   // 한 판 내내 같은 쪽으로 치우쳤으면 보정을 절반만큼 따라간다
   if (errs.length >= 12) { const m = median(errs); if (Math.abs(m) > 0.03) { if (motion) { store.set('moveExtra', clamp(offset - base + m * (moveKnown() ? 0.5 : 1), -0.1, 0.45).toFixed(3)); syncOffset(); } else setOffset(offset + m * (measured() ? 0.5 : 1)); } }
   if (bubble) total = Math.max(...PS.map(p => p.res.score)); // 겨루기라서 기록은 한 사람 점수
-  const key = `best_${song.id}_${level}${sit ? '_sit' : ''}${duo() ? '_duo' : ''}${motion ? '_move' : bubble ? '_bubble' : ''}`; record = total > +(store.get(key) || 0); if (record) store.set(key, total); both = total;
+  if (tennis) record = false; else {
+  const key = `best_${song.id}_${level}${sit ? '_sit' : ''}${duo() ? '_duo' : ''}${motion ? '_move' : bubble ? '_bubble' : ''}`; record = total > +(store.get(key) || 0); if (record) store.set(key, total); both = total; }
   go('result'); if (shuffle) { upNext = draw1(); waitT = 7; Promise.resolve(sound(upNext)).catch(() => {}); }
   for (let i = 0; i < Math.max(...PS.map(p => p.res.stars)); i++) ding([523, 659, 784, 1047, 1319][i], 0.2, 0.25 + i * 0.22);
 }
@@ -443,8 +459,8 @@ function tick(now) {
   if (state === 'stand') { standOk = PS.every(p => p.body.full) ? standOk + dt : 0; if (standOk > 1.5) { standOk = 0; ready(); } }
   if (state === 'result') updateNext(dt);
   if (state === 'calib') updateCalib();
-  if (state === 'play') { each(updatePlay); if (songAt(performance.now()) > song.len + Math.min(offset, 0.5)) finish(); }
-  each(() => { g.save(); g.beginPath(); g.rect(P.x0, 0, P.w, H); g.clip(); drawCamera(); drawPlayer(now); g.restore(); });
+  if (state === 'play') { each(updatePlay); if (tennis) TN.update(songAt(performance.now()), dt, LEAD_IN, offset); if (tennis && TN.over || songAt(performance.now()) > song.len + Math.min(offset, 0.5)) finish(); }
+  each(() => { g.save(); g.beginPath(); g.rect(P.x0, 0, P.w, H); g.clip(); if (!rallying()) drawCamera(); drawPlayer(now); g.restore(); });
   if (duo()) { g.fillStyle = '#fff'; g.fillRect(W / 2 - H * 0.004, 0, H * 0.008, H); }
   drawOver(now, dt);
   $('bar').hidden = state !== 'song';
@@ -459,9 +475,10 @@ function drawPlayer(now) { // 한 사람 칸
   } else if (menu) {
     if (state === 'result' && P.res) {
       const r = P.res, t = (now - stateT) / 1000; const hi = Math.max(...PS.map(p => p.res.score)), tie = PS.every(p => p.res.score === hi);
-      text(bubble && duo() ? (tie ? '비겼어요!' : r.score === hi ? '이겼어요!' : '잘했어요!') : ['', '잘 시작했어요!', '잘하고 있어요!', '멋져요!', '대단해요!', '완벽해요!'][r.stars], x, top, H * 0.1, YEL);
+      text(tennis ? (r.score === r.foe ? '비겼어요!' : r.score > r.foe ? '이겼어요!' : '잘했어요!') : bubble && duo() ? (tie ? '비겼어요!' : r.score === hi ? '이겼어요!' : '잘했어요!') : ['', '잘 시작했어요!', '잘하고 있어요!', '멋져요!', '대단해요!', '완벽해요!'][r.stars], x, top, H * 0.1, YEL);
       for (let i = 0; i < 5; i++) { const k = i < r.stars ? clamp((t - 0.25 - i * 0.22) * 5, 0, 1) : 0, sx = x + (i - 2) * H * 0.145, y = H * 0.205; star(sx, y, H * 0.052, 'rgba(120,140,190,.6)'); if (k) star(sx, y, H * 0.058 * (1 + 0.35 * Math.sin(k * Math.PI)), YEL); }
-      if (duo()) text(`${r.score}점`, x, H * (sit ? 0.37 : 0.7), H * 0.12, bubble && !tie && r.score === hi ? YEL : '#fff');
+      if (duo()) text(tennis ? `${r.score} : ${r.foe}` : `${r.score}점`, x, H * (sit ? 0.37 : 0.7), H * 0.12, (bubble || tennis) && !tie && r.score === hi ? YEL : '#fff');
+      else if (tennis) { text(`${r.score} : ${r.foe}`, x, H * 0.84, H * 0.13); text(`가장 길게 주고받기 ${TN.m.best}번`, x, H * 0.94, H * 0.05); }
       else if (bubble) { text(`${r.score}점`, x, H * 0.84, H * 0.11); text(`${record ? '새 기록!  ' : ''}방울 ${r.got.reduce((a, b) => a + b)}개를 터뜨렸어요`, x, H * 0.94, H * 0.05, record ? YEL : '#fff'); }
       else { text(`${r.score}점`, x, H * 0.84, H * 0.11); text(`${record ? '새 기록!  ' : ''}최고 ${r.n.perfect}  좋아 ${r.n.good}  아슬아슬 ${r.n.ok}  놓침 ${r.n.miss}`, x, H * 0.94, H * 0.05, record ? YEL : '#fff'); }
     } else text(state === 'song' ? '손을 대고 노래를 골라요' : song.name, x, top, H * 0.085, YEL);
@@ -470,11 +487,12 @@ function drawPlayer(now) { // 한 사람 칸
     text(calib.done === 'ok' ? '다 맞췄어요!' : calib.done ? '다시 한 번 해 봐요' : '"딱" 소리에 맞춰 옆을 쳐요', x, top, H * 0.09, YEL);
     const s = songAt(now) - C0, i = Math.floor(s / CP), ph = s - i * CP; [2, 3].forEach(l => pad(l, !calib.done && s > 0 && i < CN && ph < 0.15)); drawLimbs();
   } else if (state === 'play') {
-    if (bubble) { drawBubbles(songAt(performance.now())); drawLimbs(); }
+    if (tennis) TN.draw(P.i, songAt(performance.now()));
+    else if (bubble) { drawBubbles(songAt(performance.now())); drawLimbs(); }
     else if (motion) { drawBones(); drawStrip(songAt(performance.now())); }
     else { drawTracks(); LANES.forEach((L, i) => { if (!sit || !L.foot) pad(i, P.inside[i].in); }); drawNotes(songAt(performance.now())); drawLimbs(); }
     const ahead = bubble && duo() && P.play.score > PS[1 - P.i].play.score; // 앞서는 사람 점수는 노란색
-    text(String(P.play.score), P.x0 + W * 0.02, H * (bubble ? 0.08 : 0.06), H * (bubble ? 0.12 : 0.075), ahead ? YEL : '#fff', 'left', P.w * 0.25);
+    if (!tennis) text(String(P.play.score), P.x0 + W * 0.02, H * (bubble ? 0.08 : 0.06), H * (bubble ? 0.12 : 0.075), ahead ? YEL : '#fff', 'left', P.w * 0.25);
     if (P.play.combo >= 3) text(`${P.play.combo} 연속`, x, H * 0.06, H * 0.085, YEL, 'center', P.w * 0.36);
     if (!P.body.on) text(duo() ? '여기에 한 명 와 주세요' : '몸이 안 보여요', x, H * 0.5, H * 0.1);
   }
@@ -484,11 +502,11 @@ function drawOver(now, dt) { // 화면 전체에 한 번만
   if (state === 'result' && upNext) text(PS.some(p => p.body.on) ? `다음 노래  ${upNext.name}  ${Math.ceil(waitT)}` : `카메라 앞에 서면 다음 노래  ${upNext.name}`, mid, H * 0.53, H * 0.085, '#fff', 'center', all);
   if (state === 'stand') { if (standOk <= 0) text('앉아서 손만 하려면 여기를 누르세요', mid, H * 0.95, H * 0.06, YEL, 'center', all); }
   else if (state === 'wait') text(loading, mid, H / 2, H * 0.08, '#fff', 'center', all);
-  else if (state === 'result' && duo()) text(`${record ? '새 기록!  ' : ''}${bubble ? (PS[0].res.score === PS[1].res.score ? '점수가 똑같아요' : `${Math.abs(PS[0].res.score - PS[1].res.score)}점 차이`) : `둘이 합쳐 ${both}점`}`, mid, H * 0.93, H * 0.09, YEL, 'center', all);
+  else if (state === 'result' && duo()) text(tennis ? `가장 길게 주고받기 ${TN.m.best}번` : `${record ? '새 기록!  ' : ''}${bubble ? (PS[0].res.score === PS[1].res.score ? '점수가 똑같아요' : `${Math.abs(PS[0].res.score - PS[1].res.score)}점 차이`) : `둘이 합쳐 ${both}점`}`, mid, H * 0.93, H * 0.09, YEL, 'center', all);
   else if (state === 'calib') { if (!calib.done) for (let k = 0; k < CN - 3; k++) { circ(mid + (k - (CN - 4) / 2) * H * 0.05, H * 0.93, H * 0.016); g.fillStyle = calib.hits.length > k ? YEL : 'rgba(255,255,255,.35)'; g.fill(); } }
   else if (state === 'play') {
     const s = songAt(performance.now()); drawFx(dt);
-    if (s < LEAD_IN) text(bubble ? '방울을 터뜨려요! 숫자가 점수예요' : motion ? '그림이 네모에 들어오면 따라 해요!' : '공이 동그라미에 들어오면 쳐요!', mid, H * (motion ? 0.17 : bubble ? 0.8 : 0.94), H * 0.07, '#fff', 'center', all);
+    if (s < LEAD_IN) text(tennis ? '공이 오면 손을 휘둘러요!' : bubble ? '방울을 터뜨려요! 숫자가 점수예요' : motion ? '그림이 네모에 들어오면 따라 해요!' : '공이 동그라미에 들어오면 쳐요!', mid, H * (motion ? 0.17 : tennis ? 0.24 : bubble ? 0.8 : 0.94), H * 0.07, '#fff', 'center', all);
     g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, H - H * 0.014, W, H * 0.014); g.fillStyle = song.color; g.fillRect(0, H - H * 0.014, W * clamp(s / song.len, 0, 1), H * 0.014);
     const c = Math.ceil((LEAD_IN - s) / song.beat); if (c >= 1 && c <= 4) text(String(5 - c), mid, H * 0.42, H * 0.3, YEL);
     text('그만', W * 0.98, H * 0.06, H * 0.055, '#fff', 'right');
@@ -552,7 +570,7 @@ $('home').addEventListener('click', () => {
   drawList();
 });
 async function begin(o) {
-  if (busy) return; busy = true; song = o; level = mode.level; motion = mode.play === 'move'; bubble = mode.play === 'bubble'; [PERFECT, GOOD, OK] = motion ? [0.2, 0.35, 0.55] : [0.13, 0.23, 0.34]; syncOffset(); setSit(mode.body === 'sit', +mode.n); drawList(); ac.resume(); preview(o);
+  if (busy) return; busy = true; song = o; level = mode.level; motion = mode.play === 'move'; bubble = mode.play === 'bubble'; tennis = mode.play === 'tennis'; [PERFECT, GOOD, OK] = motion ? [0.2, 0.35, 0.55] : [0.13, 0.23, 0.34]; syncOffset(); setSit(mode.body === 'sit', +mode.n); drawList(); ac.resume(); preview(o);
   try {
     if (SIM === null) {
       const full = (async () => { try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch {} })();
@@ -580,7 +598,10 @@ if (SIM !== null) {
     each(me => {
       if (me.i === window.simGone) return; const tgt = REST.map(r => [...r]), skip = window.simSkip[me.i];
       const swing = (lane, d) => { const j = LANES[lane].foot ? lane - 2 : lane % 2, k = d > -0.24 && d < 0.2 ? (d < 0.05 ? clamp((d + 0.24) / 0.24, 0, 1) : 1 - clamp((d - 0.05) / 0.15, 0, 1)) : 0; if (k) for (const a of [0, 1]) tgt[j][a] = REST[j][a] + (aim(lane)[a] - REST[j][a]) * k; };
-      if (popping()) { const s = songAt(now - SIM * 1000); if (skip !== 1) for (const n of me.notes) if (!n.done && s > n.t) { const b = bubbleAt(n, s), j = b.x < 0 ? 0 : 1; if (b.y > -1.9 && b.y < 0.4) tgt[j] = [b.x, b.y]; } }
+      if (rallying()) { // 천천히 뒤로 뺐다가 빠르게 휘두른다
+        const t = TN.due(me.i), d = t === null || skip === 1 ? 9 : songAt(now) - SIM - t - (window.simLate || 0), o = window.simDir || -1, A = [-o * 1.2, -0.6], B = [o * 0.8, -0.8], mix = (a, b, k) => [0, 1].map(q => a[q] + (b[q] - a[q]) * k);
+        if (d > -0.7 && d <= -0.05) tgt[1] = mix(REST[1], A, clamp((d + 0.7) / 0.6, 0, 1)); else if (d > -0.05 && d < 0.6) { me.simS = now; tgt[1] = mix(A, B, clamp((d + 0.05) / 0.2, 0, 1)); } else if (now - me.simS < 700) tgt[1] = mix(B, REST[1], (now - me.simS) / 700);
+      } else if (popping()) { const s = songAt(now - SIM * 1000); if (skip !== 1) for (const n of me.notes) if (!n.done && s > n.t) { const b = bubbleAt(n, s), j = b.x < 0 ? 0 : 1; if (b.y > -1.9 && b.y < 0.4) tgt[j] = [b.x, b.y]; } }
       else if (state === 'play') { const s = songAt(now) - SIM; me.notes.forEach((n, i) => { if (Math.abs(s - n.t) < 0.3 && !(skip && i % skip === 0)) (n.lanes || [n.lane]).forEach(l => swing(l, s - n.t - 0.08)); }); }
       else if (state === 'calib') { const s = songAt(now) - SIM - C0, i = Math.round(s / CP); if (i >= 0) swing(2 + i % 2, s - i * CP - 0.08); }
       else if (menu && window.simPick !== null && me.i === PS.length - 1) tgt[window.simPick % 2] = [LANES[window.simPick].x, LANES[window.simPick].y];
@@ -592,4 +613,4 @@ if (SIM !== null) {
     onPose(list, now, 16 / 9);
   }, 33);
 }
-window.beat = { mine, get players() { return PS; }, get ac() { return ac; }, get song() { return song; }, get state() { return state; }, get play() { return PS[0].play; }, get res() { return PS[0].res; }, get offset() { return offset; }, get body() { return PS[0].body; }, get limbs() { return PS[0].limbs; }, get calib() { return calib; }, get notes() { return PS[0].notes; }, get playing() { return !!src; }, get bubble() { return bubble; }, bubbleAt, get now() { return songAt(performance.now()); }, get next() { return upNext?.name; }, get shuffle() { return shuffle; }, get heard() { return heard?.id; }, go, onPose, chart };
+window.beat = { mine, get players() { return PS; }, get ac() { return ac; }, get song() { return song; }, get state() { return state; }, get play() { return PS[0].play; }, get res() { return PS[0].res; }, get offset() { return offset; }, get body() { return PS[0].body; }, get limbs() { return PS[0].limbs; }, get calib() { return calib; }, get notes() { return PS[0].notes; }, get playing() { return !!src; }, TN, get bubble() { return bubble; }, bubbleAt, get now() { return songAt(performance.now()); }, get next() { return upNext?.name; }, get shuffle() { return shuffle; }, get heard() { return heard?.id; }, go, onPose, chart };
