@@ -18,7 +18,7 @@ export function makeCity(seed) {
 
 export function makeSwing({ g, pill, text, size, sound, view, hand }) { // view(): 입체 화면(swing3d.js)
   let m = null; const U = 0.185; // 어깨너비 하나가 화면 높이의 몇 배인지
-  const hero = (i, n) => ({ i, human: true, s: 6, d: 0, home: n > 1 ? (i ? 2.6 : -2.6) : 0, y: 34, v: 0, vy: 0, vd: 0, mode: 'stand', air: 0, mark: null, sw: null, combo: 0, best: 0, got: 0, n: 0, last: i ? 1 : -1, seen: -9, hands: [-9, -9], body: null, at: [{ x: -0.8, y: 1.2 }, { x: 0.8, y: 1.2 }], armed: [true, true], inAt: [-9, -9], caught: -9, fell: -9, flip: -9, flash: '', done: 0, land: null, steer: 0, shake: 0 });
+  const hero = (i, n) => ({ i, human: true, s: 6, d: 0, home: n > 1 ? (i ? 2.6 : -2.6) : 0, y: 34, v: 0, vy: 0, vd: 0, mode: 'stand', air: 0, mark: null, sw: null, combo: 0, best: 0, got: 0, n: 0, last: i ? 1 : -1, seen: -9, hands: [-9, -9], body: null, at: [{ x: -0.8, y: 1.2 }, { x: 0.8, y: 1.2 }], armed: [true, true], inAt: [-9, -9], caught: -9, fell: -9, flip: -9, flash: '', done: 0, land: null, steer: 0, shake: 0, pep: 0, out: [false, false], reach: 0, gift: 0, spinAt: -9, spin: 0, spinT: 1, burst: -9 });
   function start(n, level, seed = 1 + Math.random() * 1e6 | 0) { m = { n, level, base: SPEED[level], g: GRAV[level], near: NEAR[level], track: makeCity(seed), a: [], t: 0, go: false, over: false, now: 0, seed }; for (let i = 0; i < n; i++) { const a = hero(i, n); a.d = a.home; m.a.push(a); } view?.()?.reset(m); }
 
   // ── 손 ── 어깨 가운데에서 손까지를 어깨너비로 잰다
@@ -26,6 +26,17 @@ export function makeSwing({ g, pill, text, size, sound, view, hand }) { // view(
     if (!m) return; const a = m.a[i], w = Math.hypot(p[11].x - p[12].x, p[11].y - p[12].y) || 0.1, cx = (p[11].x + p[12].x) / 2, cy = (p[11].y + p[12].y) / 2; a.body = { l: { x: p[15].x, y: p[15].y }, r: { x: p[16].x, y: p[16].y }, x: cx, y: cy, w };
     [p[15], p[16]].forEach((q, k) => { if (q.v < 0.25) return; a.hands[k] = m.now; a.seen = m.now; a.at[k] = { x: clamp((q.x - cx) / w, -2.6, 2.6), y: clamp((q.y - cy) / w, -2.4, 2) }; });
   }
+  function stretch(a) { // 손이 움직인 길이를 모아서, 팔을 한 번 크게 뻗은 만큼마다 하나로 센다
+    a.way ||= [0, 0]; for (const k of [0, 1]) { const q = a.at[k], o = a.old?.[k] || q, d = Math.hypot(q.x - o.x, q.y - o.y); if (m.now - a.hands[k] > 0.4 || d < 0.03) continue; a.way[k] += Math.min(d, 1.2); a.far = Math.max(a.far || 0, Math.hypot(q.x, q.y)); if (a.way[k] > 2.4 && a.far > 1) { a.way[k] = a.far = 0; push(a, k); } }
+    a.old = a.at.map(q => ({ ...q }));
+  }
+  function push(a, k) {
+    if (a.mode === 'stand' || a.mode === 'land' || a.done) return; a.pep = Math.min(1, a.pep + 0.1); a.reach++; a.burst = m.now; a.side = k;
+    if (a.mode === 'swing') a.gift = Math.min(8, a.gift + 1); else { a.v = Math.min(m.base * 2.1, a.v + 1.6); a.vy = Math.min(24, a.vy + 2.1 * clamp((72 - a.y) / 20, 0, 1)); }
+    if (a.reach % 4 === 0 && m.now - a.spinAt > 2.2) { a.gift += a.mode === 'swing' ? 1 : 0; whirl(a, a.reach / 4 % 3 + 1); } // 네 번 뻗을 때마다 재주 하나
+  }
+  const TRICK = ['', '빙글빙글!', '공중제비!', '회오리!'];
+  function whirl(a, kind) { if (a.mode === 'swing') { a.queue = kind; return; } a.spin = kind; a.spinAt = m.now; a.spinT = 0.8 + a.pep * 0.5; a.flash = TRICK[kind]; a.caught = m.now; sound('whirl', a.pep * 5); }
   const inside = (h, q) => Math.hypot(h.x - q.x, h.y - q.y) < m.near || (Math.hypot(h.x, h.y) > 1.15 && Math.hypot(q.x, q.y) > 0.5 && (h.x * q.x + h.y * q.y) / Math.hypot(h.x, h.y) / Math.hypot(q.x, q.y) > 0.9); // 표시에 닿거나, 그쪽으로 팔을 뻗었으면 된다
   function newMark(a) { // 왼쪽과 오른쪽을 번갈아. 여섯 번째마다 두 손
     a.n++; const both = a.n % 6 === 0, side = -a.last, els = [0.25, 0.7, 1.15], el = els[(a.n * 7 + m.seed) % 3]; a.mark = { both, side, t: m.now, q: both ? [spot(-1, 0.42), spot(1, 0.42)] : [spot(side, el)] };
@@ -37,14 +48,14 @@ export function makeSwing({ g, pill, text, size, sound, view, hand }) { // view(
   }
   function update(s, dt, lead) { m.now = s; if (s < lead) return; if (!m.go) { m.go = true; m.t = s; sound('go'); for (const a of m.a) { a.mode = 'fly'; a.v = m.base * 0.75; a.vy = 7; a.air = 0; } } for (let n = Math.ceil(dt / 0.02), q = dt / n; n > 0; n--) for (const a of m.a) step(a, q, s - m.t); if (m.a.every(a => a.done && s - m.t - a.done > 2.8)) m.over = true; }
   function step(a, dt, t) {
-    a.shake *= Math.exp(-dt * 4); if (a.done) return; const o = { s: a.s, y: a.y, d: a.d };
+    a.shake *= Math.exp(-dt * 4); a.pep *= Math.exp(-dt * 0.16); if (a.done) return; stretch(a); const o = { s: a.s, y: a.y, d: a.d };
     if (a.mode === 'swing') {
       const w = a.sw; w.t += dt; const u = Math.min(1, w.t / w.T), b = Math.sin(Math.PI * u); a.s = herm(w.s0, w.s1, w.v0, w.vs1, w.T, u); a.y = herm(w.y0, w.y1, w.vy0, w.vy1, w.T, u) - w.dip * b * b; a.d = mix(w.d0, a.home, u) - w.side * 2.4 * b * b; a.y = Math.max(a.y, 2.6);
-      a.v = (a.s - o.s) / dt; a.vy = (a.y - o.y) / dt; a.steer += (w.side * (0.35 + 0.65 * b) - a.steer) * (1 - Math.exp(-dt * 6)); if (u >= 1) { a.v = w.vs1; a.vy = w.vy1; a.mode = 'fly'; a.air = 0; a.flip = w.both ? m.now : a.combo % 3 === 0 ? m.now : a.flip; a.sw = null; sound('fling', Math.min(a.combo, 7)); }
+      a.v = (a.s - o.s) / dt; a.vy = (a.y - o.y) / dt; a.steer += (w.side * (0.35 + 0.65 * b) - a.steer) * (1 - Math.exp(-dt * 6)); if (u >= 1) { a.v = Math.min(m.base * 2.1, w.vs1 + a.gift * 1.1); a.vy = Math.min(26, w.vy1 + (a.gift * 1.1 + a.pep * 3) * clamp((80 - a.y) / 30, 0.2, 1)); a.gift = 0; a.burst = m.now; a.mode = 'fly'; a.air = 0; a.flip = w.both ? m.now : a.combo % 3 === 0 ? m.now : a.flip; const q = a.queue; a.queue = 0; sound('fling', Math.min(a.combo, 4) + a.pep * 4 + (w.both ? 3 : 0)); a.sw = null; if (q) whirl(a, q); else if (w.both) whirl(a, 3); }
     } else if (a.mode === 'land') { const w = a.land; w.t += dt; const u = Math.min(1, w.t / w.T); a.s = herm(w.s0, w.s1, w.v0, 2, w.T, u); a.y = Math.max(0, herm(w.y0, 0, w.vy0, -3, w.T, u)); a.d = mix(w.d0, a.home, u); a.v = (a.s - o.s) / dt; a.vy = (a.y - o.y) / dt; a.steer *= 1 - dt * 3; if (u >= 1) { a.done = t; a.y = 0; a.v = a.vy = 0; a.shake = 1; sound('goal'); } return; }
     else {
       a.air += dt; a.vy -= m.g * dt; a.s += a.v * dt; a.y += a.vy * dt; a.d += (a.home - a.d) * (1 - Math.exp(-dt * 2)); a.steer *= Math.exp(-dt * 3); const low = m.now - a.fell < 2.5; a.v += (m.base * (low ? 0.6 : 0.92) - a.v) * (1 - Math.exp(-dt * 0.35));
-      if (a.y < 4.2 && a.vy < 0) { a.y = 4.2; a.vy = 15.5; a.v = m.base * 0.55; a.combo = 0; a.fell = m.now; a.shake = 1; sound('bump'); } // 푹신한 구름 쿠션이 다시 띄워 준다
+      if (a.y < 4.2 && a.vy < 0) { a.y = 4.2; a.vy = 15.5; a.v = m.base * 0.55; a.combo = 0; a.pep *= 0.5; a.fell = m.now; a.shake = 1; sound('bump'); } // 푹신한 구름 쿠션이 다시 띄워 준다
       if (t > SECS) { a.mark = null; const T = Math.max(1.8, a.y / 13 + Math.max(0, a.vy) / 14); a.mode = 'land'; a.land = { t: 0, T, s0: a.s, y0: a.y, d0: a.d, v0: a.v, vy0: a.vy, s1: a.s + a.v * T * 0.62 }; return; }
       if (!a.mark && a.air > 0.35 && a.vy < 5.5) newMark(a);
     }
