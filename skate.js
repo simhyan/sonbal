@@ -1,6 +1,6 @@
 // 스케이트보드: 몸을 낮추면 빨라지고 일어서면 느려진다. 몸을 기울이면 그쪽으로 돈다. 바다가 보이는 산길을 내려간다
 // 길은 썰매차의 것을 쓴다. d: 길 가운데에서 오른쪽으로 얼마나, tuck: 얼마나 낮췄는지(0 선 것, 1 웅크린 것)
-import { makeTrack } from './luge.js?v=106';
+import { makeTrack } from './luge.js?v=107';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
 export const HW = 4; // 길 반쪽 너비
 const SPEED = { easy: 12.5, normal: 15.5, hard: 18.5 }, DRIFT = { easy: 0.17, normal: 0.235, hard: 0.28 }, SECS = 128, LOW = 0.4, FONT = '"Pretendard Variable","Malgun Gothic",sans-serif';
