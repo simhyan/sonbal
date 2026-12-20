@@ -1,6 +1,6 @@
-import { LEAD_IN, chart } from './song.js?v=081';
-import * as mine from './mymusic.js?v=081';
-import { loadPose, openCamera, track, setCount } from './pose.js?v=081';
+import { LEAD_IN, chart } from './song.js?v=082';
+import * as mine from './mymusic.js?v=082';
+import { loadPose, openCamera, track, setCount } from './pose.js?v=082';
 
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), video = $('cam');
 const Q = new URLSearchParams(location.search), SIM = Q.has('sim') ? +Q.get('sim') || 0 : null; // ?sim=0.2 : 카메라 없이 가짜 몸으로 시험
@@ -54,6 +54,16 @@ function acAt(perf) {
 const songAt = perf => acAt(perf) - startAt;
 let heard = null, my = null, fam = [], famWait = false, page = 0; // my: 내가 넣은 음악, fam: 담아 둔 가족 노래들
 const all = () => [...fam, ...(my ? [my] : [])];
+// 랜덤으로 계속: 모든 노래가 한 번씩 나올 때까지 같은 노래는 다시 고르지 않는다. 결과를 잠깐 보여 주고 저절로 다음 곡
+let shuffle = false, bag = [], upNext = null, waitT = 0;
+function draw1() {
+  bag = bag.filter(o => all().includes(o)); if (!bag.length) { bag = all(); for (let i = bag.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag.length > 1 && bag[bag.length - 1] === song) bag.reverse(); }
+  return bag.pop();
+}
+function updateNext(dt) {
+  if (!upNext || !PS.some(p => p.body.on)) return; waitT -= dt; // 아무도 안 보이면 기다린다
+  if (waitT <= 0) { song = upNext; upNext = null; startSong(); }
+}
 const sound = o => o.fam ? mine.fetchSong(o, ac) : o.buffer;
 async function preview(o) { // 고르는 동안 노래를 들려준다
   if (heard === o && src) return; heard = o;
@@ -152,6 +162,7 @@ const fx = []; // 터지는 조각과 글자
 function go(s) {
   const was = state;
   state = s; stateT = performance.now(); menu = null; frameBody();
+  if (s === 'song') shuffle = false; if (s !== 'result') upNext = null;
   if (s === 'song') { // 한 번에 세 곡씩, 네 번째 자리는 다음 노래들
     const list = all(), pages = Math.max(1, Math.ceil(list.length / 3)); if (was !== 'song' && song) page = Math.max(0, Math.floor(list.indexOf(song) / 3)); page %= pages;
     menu = list.slice(page * 3, page * 3 + 3).map((o, lane) => ({ lane, o, text: o.name, color: o.color, f: () => { song = o; go('level'); } }));
@@ -217,7 +228,8 @@ function finish() {
   // 한 판 내내 같은 쪽으로 치우쳤으면 보정을 절반만큼 따라간다
   if (errs.length >= 12) { const m = median(errs); if (Math.abs(m) > 0.03) { if (motion) { store.set('moveExtra', clamp(offset - base + m * (moveKnown() ? 0.5 : 1), -0.1, 0.45).toFixed(3)); syncOffset(); } else setOffset(offset + m * (measured() ? 0.5 : 1)); } }
   const key = `best_${song.id}_${level}${sit ? '_sit' : ''}${duo() ? '_duo' : ''}${motion ? '_move' : ''}`; record = total > +(store.get(key) || 0); if (record) store.set(key, total); both = total;
-  go('result'); for (let i = 0; i < Math.max(...PS.map(p => p.res.stars)); i++) ding([523, 659, 784, 1047, 1319][i], 0.2, 0.25 + i * 0.22);
+  go('result'); if (shuffle) { upNext = draw1(); waitT = 7; Promise.resolve(sound(upNext)).catch(() => {}); }
+  for (let i = 0; i < Math.max(...PS.map(p => p.res.stars)); i++) ding([523, 659, 784, 1047, 1319][i], 0.2, 0.25 + i * 0.22);
 }
 const median = a => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 function setOffset(v) { base = clamp(v, -0.1, 0.9); store.set('beatOffset', base.toFixed(3)); syncOffset(); }
@@ -362,6 +374,7 @@ function tick(now) {
   // 먼저 진행시키고(화면이 바뀔 수 있다), 그다음 사람마다 자기 칸에 그린다
   if (menu) each(() => { if (menu) updateMenu(dt); });
   if (state === 'stand') { standOk = PS.every(p => p.body.full) ? standOk + dt : 0; if (standOk > 1.5) { standOk = 0; ready(); } }
+  if (state === 'result') updateNext(dt);
   if (state === 'calib') updateCalib();
   if (state === 'play') { each(updatePlay); if (songAt(performance.now()) > song.len + Math.min(offset, 0.5)) finish(); }
   each(() => { g.save(); g.beginPath(); g.rect(P.x0, 0, P.w, H); g.clip(); drawCamera(); drawPlayer(now); g.restore(); });
@@ -397,6 +410,7 @@ function drawPlayer(now) { // 한 사람 칸
 }
 function drawOver(now, dt) { // 화면 전체에 한 번만
   const mid = W / 2, all = W * 0.94;
+  if (state === 'result' && upNext) text(PS.some(p => p.body.on) ? `다음 노래  ${upNext.name}  ${Math.ceil(waitT)}` : `카메라 앞에 서면 다음 노래  ${upNext.name}`, mid, H * 0.53, H * 0.085, '#fff', 'center', all);
   if (state === 'stand') { if (standOk <= 0) text('앉아서 손만 하려면 여기를 누르세요', mid, H * 0.95, H * 0.06, YEL, 'center', all); }
   else if (state === 'wait') text(loading, mid, H / 2, H * 0.08, '#fff', 'center', all);
   else if (state === 'result' && duo()) text(`${record ? '새 기록!  ' : ''}둘이 합쳐 ${both}점`, mid, H * 0.93, H * 0.09, YEL, 'center', all);
@@ -447,12 +461,13 @@ const mode = { body: store.get('mode') || 'sit', level: store.get('level') || 'e
 function drawList() {
   $('songs').replaceChildren(...fam.concat(famWait ? { wait: true } : [], my || { add: true }).map(o => {
     const b = document.createElement('button'), n = document.createElement('b'); b.style.setProperty('--c', o.color || '#7be08a'); n.textContent = o.add ? '내 음악 넣기' : o.wait ? '노래 가져오는 중' : o.name; b.append(n); b.disabled = busy || !!o.wait;
-    b.addEventListener('click', () => o.add ? $('file').click() : begin(o)); return b;
+    b.addEventListener('click', () => { if (o.add) return $('file').click(); if (!busy) shuffle = false; begin(o); }); return b;
   }));
-  $('more').hidden = !my; $('more').disabled = busy;
+  $('rand').disabled = busy || !all().length; $('more').hidden = !my; $('more').disabled = busy;
   for (const b of document.querySelectorAll('[data-k]')) { b.setAttribute('aria-pressed', mode[b.dataset.k] === b.dataset.v); b.disabled = busy; }
 }
 for (const b of document.querySelectorAll('[data-k]')) b.addEventListener('click', () => { mode[b.dataset.k] = b.dataset.v; store.set({ body: 'mode', level: 'level', n: 'players', play: 'play' }[b.dataset.k], b.dataset.v); drawList(); });
+$('rand').addEventListener('click', () => { if (busy || !all().length) return; shuffle = true; begin(draw1()); });
 $('more').addEventListener('click', () => $('file').click());
 let open = false;
 mine.unlock().then(ok => { open = ok; if (!ok) { $('start').hidden = true; $('intro').textContent = '가족만 쓰는 게임이에요. 받은 가족 링크로 열어 주세요.'; } });
@@ -505,4 +520,4 @@ if (SIM !== null) {
     onPose(list, now, 16 / 9);
   }, 33);
 }
-window.beat = { mine, get players() { return PS; }, get ac() { return ac; }, get song() { return song; }, get state() { return state; }, get play() { return PS[0].play; }, get res() { return PS[0].res; }, get offset() { return offset; }, get body() { return PS[0].body; }, get limbs() { return PS[0].limbs; }, get calib() { return calib; }, get notes() { return PS[0].notes; }, get playing() { return !!src; }, get heard() { return heard?.id; }, go, onPose, chart };
+window.beat = { mine, get players() { return PS; }, get ac() { return ac; }, get song() { return song; }, get state() { return state; }, get play() { return PS[0].play; }, get res() { return PS[0].res; }, get offset() { return offset; }, get body() { return PS[0].body; }, get limbs() { return PS[0].limbs; }, get calib() { return calib; }, get notes() { return PS[0].notes; }, get playing() { return !!src; }, get next() { return upNext?.name; }, get shuffle() { return shuffle; }, get heard() { return heard?.id; }, go, onPose, chart };
