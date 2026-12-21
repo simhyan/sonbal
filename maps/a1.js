@@ -1019,22 +1019,24 @@ const nightPavilion = model(({ B, C }) => {
 export const MAPS = {
 
   // 한겨울의 맑은 고산 지대
-  luge_alps: {
+  luge_alps: { photo: 'luge_alps',
     name: '눈꽃산',
 
-    haze: '#d7e4ed',
-    fog: [40, 236],
+    exposure: 0.93,
+    haze: '#90959d',
+    fog: [24, 201],
 
-    hemi: ['#e1edff', '#a1b4c4', 2.08],
-    sun: ['#fff1d8', 2.38, [-7, 8, -5]],
+    hemi: ['#e6f1ff', '#aabdd0', 2.22],
+    sun: ['#fff7ef', 0.78, [-7.85, 4.1, -5.61]],
 
     sky: {
       low: '#d7e4ed',
-      mid: '#91b7d6',
+      mid: '#91accc',
       high: '#426f9e',
       cloudDark: '#b5c6d9',
       cloudLight: '#fafbfa',
-      cover: .31,
+      scale: 2.8,
+      cover: 0.66,
       glow: '#fff2d9',
       stars: 0,
       aurora: 0
@@ -1072,14 +1074,15 @@ export const MAPS = {
   },
 
   // 늦가을 오후의 오래된 산사
-  luge_maple: {
+  luge_maple: { photo: 'luge_maple',
     name: '단풍사',
 
-    haze: '#e2cfb0',
-    fog: [27, 185],
+    exposure: 1.04,
+    haze: '#d9ded9',
+    fog: [22, 178],
 
-    hemi: ['#f3e5ce', '#8c7050', 1.81],
-    sun: ['#ffdb9c', 2.55, [7, 5.5, -6]],
+    hemi: ['#dde2f3', '#946548', 1.64],
+    sun: ['#ffc077', 3.18, [7.42, 1.58, -6.36]],
 
     sky: {
       low: '#e2cfb0',
@@ -1087,7 +1090,8 @@ export const MAPS = {
       high: '#6089a9',
       cloudDark: '#b5aaa1',
       cloudLight: '#f8ead4',
-      cover: .23,
+      scale: 2.4,
+      cover: 0.2,
       glow: '#ffdfaa',
       stars: 0,
       aurora: 0
@@ -1124,22 +1128,24 @@ export const MAPS = {
   },
 
   // 비가 갠 열대 밀림과 거대한 석조 유적
-  luge_jungle: {
+  luge_jungle: { photo: 'luge_jungle',
     name: '정글신전',
 
-    haze: '#b9cec0',
-    fog: [20, 170],
+    exposure: 1.07,
+    haze: '#747579',
+    fog: [12, 136],
 
-    hemi: ['#d2e8e0', '#5b7251', 1.93],
-    sun: ['#fff0c8', 2.72, [-5, 11, 2]],
+    hemi: ['#d6eae7', '#536b49', 2.36],
+    sun: ['#d6f0ff', 0.41, [-6.14, 10.31, 2.46]],
 
     sky: {
       low: '#b9cec0',
-      mid: '#87b5b6',
-      high: '#437f96',
+      mid: '#829e9f',
+      high: '#546f79',
       cloudDark: '#829d99',
       cloudLight: '#edf2e9',
-      cover: .57,
+      scale: 1.45,
+      cover: 0.91,
       glow: '#fff3d5',
       stars: 0,
       aurora: 0
@@ -1180,22 +1186,24 @@ export const MAPS = {
   },
 
   // 봄 아침의 푸른 바다와 언덕 마을
-  skate_sakura: {
+  skate_sakura: { photo: 'skate_sakura',
     name: '벚꽃바다',
 
-    haze: '#d7e5ed',
-    fog: [45, 252],
+    exposure: 1.02,
+    haze: '#6a6f7d',
+    fog: [34, 223],
 
-    hemi: ['#e4efff', '#a4a28b', 2.18],
-    sun: ['#fff0d7', 2.24, [-8, 8, -4]],
+    hemi: ['#f8e6ef', '#aba096', 1.91],
+    sun: ['#ffe3c5', 1.24, [-6.42, 7.31, -3.21]],
 
     sky: {
       low: '#d7e5ed',
-      mid: '#91c1df',
-      high: '#4486bd',
+      mid: '#bfbed9',
+      high: '#697fb0',
       cloudDark: '#b2c8d9',
       cloudLight: '#fffaf3',
-      cover: .22,
+      scale: 1.65,
+      cover: 0.32,
       glow: '#fff1dc',
       stars: 0,
       aurora: 0
@@ -1232,22 +1240,24 @@ export const MAPS = {
   },
 
   // 해가 수평선으로 내려가는 따뜻한 해변
-  skate_sunset: {
+  skate_sunset: { photo: 'skate_sunset',
     name: '노을해변',
 
-    haze: '#edbb91',
-    fog: [48, 239],
+    exposure: 1.08,
+    haze: '#796355',
+    fog: [30, 213],
 
-    hemi: ['#f0d4c5', '#9a6f57', 1.67],
-    sun: ['#ffb36b', 2.83, [4, 2.25, -10]],
+    hemi: ['#dec2d6', '#965e51', 1.61],
+    sun: ['#ff9956', 1.64, [4.03, 1.31, -10.07]],
 
     sky: {
       low: '#edbb91',
-      mid: '#ce8a78',
-      high: '#526382',
+      mid: '#bc7378',
+      high: '#434571',
       cloudDark: '#976b6a',
       cloudLight: '#ffdaad',
-      cover: .34,
+      scale: 3.2,
+      cover: 0.47,
       glow: '#ffce83',
       stars: .025,
       aurora: 0
@@ -1294,14 +1304,15 @@ export const MAPS = {
   },
 
   // 보름달 아래 풍등이 떠오르는 산악 도로
-  skate_starlight: {
+  skate_starlight: { photo: 'skate_starlight',
     name: '별빛등길',
 
-    haze: '#394966',
-    fog: [32, 196],
+    exposure: 1.17,
+    haze: '#5b6066',
+    fog: [25, 188],
 
-    hemi: ['#92abdb', '#4a4053', 1.34],
-    sun: ['#c8dcff', .92, [-4, 7, -9]],
+    hemi: ['#829bdc', '#4a4053', 1.42],
+    sun: ['#c8dcff', 1.12, [-1.76, 8.66, -5.28]],
 
     sky: {
       low: '#394966',
@@ -1309,7 +1320,8 @@ export const MAPS = {
       high: '#070f24',
       cloudDark: '#202c47',
       cloudLight: '#5e7191',
-      cover: .095,
+      scale: 2.1,
+      cover: 0.045,
       glow: '#d3e2ff',
       stars: 1,
       aurora: .075

@@ -1051,14 +1051,15 @@ const flock = shape(({ rod }) => {
 
 export const MAPS = {
   // 따뜻한 봄 아침, 연분홍 꽃잎과 청회색 기와
-  swing_blossom: {
+  swing_blossom: { photo: 'swing_blossom',
     name: '벚꽃도성',
 
-    haze: '#eed9c8',
-    fog: [68, 492],
+    exposure: 1.01,
+    haze: '#dae5ed',
+    fog: [42, 445],
 
-    hemi: ['#fff1e3', '#c3a799', 1.82],
-    sun: ['#ffddaf', 2.38, [-.72, .46, -.62]],
+    hemi: ['#fff1e3', '#bea293', 1.89],
+    sun: ['#ffdda9', 2.62, [-0.73, 0.52, -0.63]],
 
     sky: {
       low: '#eed9c8',
@@ -1066,7 +1067,8 @@ export const MAPS = {
       high: '#638fba',
       cloudDark: '#cbbfc2',
       cloudLight: '#fff6ec',
-      cover: .34,
+      scale: 2.15,
+      cover: 0.41,
       glow: '#ffe4ba',
       stars: 0,
       aurora: 0
@@ -1116,14 +1118,15 @@ export const MAPS = {
   },
 
   // 해가 진 직후의 푸른 눈과 따뜻한 창빛
-  swing_noel: {
+  swing_noel: { photo: 'swing_noel',
     name: '눈꽃마을',
 
-    haze: '#a1adc4',
-    fog: [42, 412],
+    exposure: 1.12,
+    haze: '#786776',
+    fog: [29, 332],
 
-    hemi: ['#c3d6ff', '#b5b8c4', 1.56],
-    sun: ['#ffdec4', .88, [.51, .32, .8]],
+    hemi: ['#c3d6ff', '#b5b8c4', 1.76],
+    sun: ['#ffdac5', 0.38, [0.53, 0.2, 0.83]],
 
     sky: {
       low: '#a1adc4',
@@ -1131,7 +1134,8 @@ export const MAPS = {
       high: '#182e50',
       cloudDark: '#52637c',
       cloudLight: '#c6cada',
-      cover: .71,
+      scale: 1.2,
+      cover: 0.89,
       glow: '#eccbb8',
       stars: .13,
       aurora: 0
@@ -1179,14 +1183,15 @@ export const MAPS = {
   },
 
   // 한낮의 높은 태양, 유리 외벽과 발아래 구름
-  swing_stratus: {
+  swing_stratus: { photo: 'swing_stratus',
     name: '구름도시',
 
-    haze: '#e0eff4',
-    fog: [95, 555],
+    exposure: 0.96,
+    haze: '#8e9397',
+    fog: [107, 596],
 
-    hemi: ['#e7f6ff', '#b2cfdb', 1.92],
-    sun: ['#fff7e9', 2.68, [.49, 1, .28]],
+    hemi: ['#e7f6ff', '#b2cfdb', 1.7],
+    sun: ['#fff7e9', 1.55, [0.63, 0.89, 0.36]],
 
     sky: {
       low: '#e0eff4',
@@ -1194,7 +1199,8 @@ export const MAPS = {
       high: '#286ba8',
       cloudDark: '#aac8dc',
       cloudLight: '#fffef9',
-      cover: .29,
+      scale: 1.08,
+      cover: 0.58,
       glow: '#fffceb',
       stars: 0,
       aurora: 0
@@ -1251,14 +1257,15 @@ export const MAPS = {
   },
 
   // 건조한 오후의 사암 절벽과 청록색 강
-  glide_canyon: {
+  glide_canyon: { photo: 'glide_canyon',
     name: '붉은협곡',
 
-    haze: '#efd1ac',
-    fog: [60, 466],
+    exposure: 1.04,
+    haze: '#b0a58b',
+    fog: [45, 426],
 
-    hemi: ['#ffeacf', '#d79a74', 1.53],
-    sun: ['#ffdfae', 2.86, [-.87, .51, .32]],
+    hemi: ['#eee0d8', '#cb8766', 1.49],
+    sun: ['#ffca89', 3.46, [-0.93, 0.12, 0.34]],
 
     sky: {
       low: '#efd1ac',
@@ -1266,7 +1273,8 @@ export const MAPS = {
       high: '#426e95',
       cloudDark: '#cba995',
       cloudLight: '#ffebce',
-      cover: .12,
+      scale: 3.7,
+      cover: 0.085,
       glow: '#ffcb86',
       stars: 0,
       aurora: 0
@@ -1304,14 +1312,15 @@ export const MAPS = {
   },
 
   // 바닷바람이 맑은 열대의 오전
-  glide_lagoon: {
+  glide_lagoon: { photo: 'glide_lagoon',
     name: '산호섬',
 
-    haze: '#c7e7e3',
-    fog: [61, 480],
+    exposure: 0.96,
+    haze: '#c2c7c3',
+    fog: [77, 526],
 
-    hemi: ['#e3fbff', '#a7d3bb', 1.85],
-    sun: ['#fff1d1', 2.73, [.62, .82, -.44]],
+    hemi: ['#e3fbff', '#94cfc2', 1.73],
+    sun: ['#fff5db', 3.14, [0.72, 0.83, -0.51]],
 
     sky: {
       low: '#c7e7e3',
@@ -1319,7 +1328,8 @@ export const MAPS = {
       high: '#205f9a',
       cloudDark: '#9ebec9',
       cloudLight: '#fffdf2',
-      cover: .42,
+      scale: 1.3,
+      cover: 0.48,
       glow: '#fff1c7',
       stars: 0,
       aurora: 0

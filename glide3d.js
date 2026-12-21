@@ -4,15 +4,21 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeProps, makeHeaven, makeWeather, vec, tint, cap } from './mapkit.js?v=113';
+import { makeProps, makeHeaven, makeWeather, vec, tint, cap } from './mapkit.js?v=117';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), UP = new V3(0, 1, 0), FW = new V3(0, 0, 1), t1 = new V3(), t2 = new V3(), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4();
 const CH = 64, SEE = 500;
 
-export async function makeSky(canvas, K = null) { const HAZE = K?.haze || '#b9d3ea', F0 = K ? K.fog[0] : 90, F1 = K ? Math.min(SEE * 1.15, K.fog[1]) : SEE * 1.15; // K: 새 맵의 값(maps.js)
+export async function makeSky(canvas, K = null) {
+  const light = K || { photo: 'alps',
+    haze: '#c6cacc', fog: [105, 575], exposure: .97,
+    hemi: ['#d5e7ff', '#78856c', 1.65], sun: ['#fff5e5', 3.25, [-0.39, 0.68, -0.78]],
+    sky: { low: '#dceaff', mid: '#79aedb', high: '#214f89', cloudDark: '#859bb9', cloudLight: '#ffffff', glow: '#fff5df', cover: .46, scale: 1.3 }
+  };
+  const HAZE = light.haze, F0 = light.fog[0], F1 = Math.min(SEE * 1.15, light.fog[1]);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08; renderer.setScissorTest(true); renderer.autoClear = false; renderer.setClearColor(K?.haze || '#9fc0d8', 1);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setScissorTest(true); renderer.autoClear = false; renderer.setClearColor(HAZE, 1);
   const scene = new THREE.Scene(), TL = new THREE.TextureLoader(), GL = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), rep = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const tex = async (n, color = true) => { const t = await TL.loadAsync(n); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const WHO = ['Male_Child_01', 'Female_Child_01', 'Male_Child_02', 'Sports_Male_04'];
@@ -23,17 +29,13 @@ export async function makeSky(canvas, K = null) { const HAZE = K?.haze || '#b9d3
   let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * R();
 
   // ── 빛과 하늘 ── 짙은 파란 하늘에 뭉게구름. 한 번만 그려서 쓴다
-  const SUN = new V3(-0.35, 0.62, -0.7).normalize(); if (K) SUN.set(...K.sun[2]).normalize(); scene.fog = new THREE.Fog(HAZE, F0, F1); scene.add(new THREE.HemisphereLight(...(K?.hemi || ['#dcebff', '#6d7a4c', 2]))); const sun = new THREE.DirectionalLight(K?.sun[0] || '#fff3dc', K?.sun[1] ?? 2.9); sun.position.copy(SUN).multiplyScalar(50); scene.add(sun);
-  const far = new THREE.Group(); scene.add(far); const skyM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { sun: { value: SUN } }, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 p;uniform vec3 sun;
-float h(vec3 q){q=fract(q*.3183+.1);q*=17.;return fract(q.x*q.y*q.z*(q.x+q.y+q.z));}
-float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float f5(vec3 q){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*n(q);q=q*2.03+7.1;a*=.5;}return s;}
-void main(){vec3 d=normalize(p);float y=max(d.y,0.);vec3 c=mix(vec3(.66,.81,.95),vec3(.16,.42,.82),smoothstep(0.,.32,y));c=mix(c,vec3(.05,.22,.62),smoothstep(.3,.95,y));
-vec3 q=vec3(d.x,d.y*2.1,d.z)*3.3+vec3(3.,0.,9.);float m=f5(q),cov=mix(.5,.6,smoothstep(.05,.7,y)),a=smoothstep(cov,cov+.12,m)*smoothstep(.0,.07,d.y);float l=f5(q+sun*.28);float sh=clamp(.62+(m-l)*3.2+(m-cov)*-.6,0.,1.);
-c=mix(c,mix(vec3(.60,.68,.80),vec3(1.06),sh),a);float s=max(dot(d,sun),0.);c+=vec3(1.,.93,.8)*(pow(s,900.)*3.+pow(s,60.)*.28)*(1.-a*.5);gl_FragColor=vec4(c,1.);}` });
-  if (K) makeHeaven(renderer, scene, far, K); else { const ball = new THREE.Mesh(new THREE.SphereGeometry(50, 40, 24), skyM), e = new THREE.Scene(); e.add(ball); const pm = new THREE.PMREMGenerator(renderer), old = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; scene.environment = pm.fromScene(e, 0.01).texture; scene.environmentIntensity = 0.5; // 파노라마로 구워 둔다
-    const rt = new THREE.WebGLRenderTarget(2048, 768, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), flat = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), skyM.clone()); flat.material.side = THREE.DoubleSide; flat.material.vertexShader = 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}'; flat.material.fragmentShader = skyM.fragmentShader.replace('varying vec3 p;', 'varying vec2 vU;').replace('vec3 d=normalize(p);', 'float az=vU.x*6.2831853,el=mix(-.12,1.5707,vU.y);vec3 d=vec3(sin(az)*cos(el),sin(el),-cos(az)*cos(el));'); flat.material.uniforms.sun.value = SUN; flat.frustumCulled = false; const e2 = new THREE.Scene(); e2.add(flat); renderer.setScissorTest(false); renderer.setRenderTarget(rt); renderer.render(e2, new THREE.Camera()); renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.toneMapping = old; rt.texture.wrapS = THREE.RepeatWrapping;
-    const dome = mesh(new THREE.SphereGeometry(900, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { map: { value: rt.texture } }, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;uniform sampler2D map;void main(){vec3 d=normalize(p);float a=atan(d.x,-d.z)/6.2831853;a=a<0.?a+1.:a;float v=(asin(d.y)+.12)/1.6907;gl_FragColor=vec4(textureGrad(map,vec2(a,clamp(v,.002,.998)),vec2(.0004),vec2(.0004)).rgb,1.);}' }), 0, 0, 0, far); dome.renderOrder = -9; }
+  const SUN = new V3(...light.sun[2]).normalize();
+  scene.fog = new THREE.Fog(HAZE, F0, F1);
+  scene.add(new THREE.HemisphereLight(...light.hemi));
+  const sun = new THREE.DirectionalLight(light.sun[0], light.sun[1]);
+  sun.position.copy(SUN).multiplyScalar(50); scene.add(sun);
+  const far = new THREE.Group(); scene.add(far);
+  makeHeaven(renderer, scene, far, light);
   const range = (y0, amp, rockC, snowC, baseC, sd, snow) => cv(2048, 512, (g, w, h) => { // 멀리 겹겹이 선 눈 덮인 산
     seed = sd; const a = Array.from({ length: 9 }, (_, i) => [1 + i * 2 + (R() * 3 | 0), R() * 7]), top = x => y0 * h - a.reduce((s, [f, p], i) => s + (1 - Math.abs(Math.sin(x / w * Math.PI * f + p)) * 2) * amp * h / (1.4 + i * 1.1), 0);
     const C = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), rc = C(rockC), sc = C(snowC), bc = C(baseC), im = g.createImageData(w, h), G = 128, tab = Float32Array.from({ length: G * G }, R);
@@ -50,9 +52,10 @@ c=mix(c,mix(vec3(.60,.68,.80),vec3(1.06),sh),a);float s=max(dot(d,sun),0.);c+=ve
   const landM = new THREE.MeshLambertMaterial({ map: alp }); landM.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uR: { value: rock }, uG: { value: grass }, uN: { value: noiseT } }); s.vertexShader = 'attribute vec3 mixv;varying vec3 vM,vWp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=mixv;vWp=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = 'uniform sampler2D uR,uG,uN;varying vec3 vM,vWp;\n' + s.fragmentShader.replace('#include <map_fragment>', `vec2 w=vWp.xz;float n1=texture2D(uN,w*.013).g,n2=texture2D(uN,w*.061+.3).g,n3=texture2D(uN,w*.0037).g;
-vec3 a=mix(texture2D(map,w*.105).rgb,texture2D(map,w.yx*.027).rgb,.5)*vec3(1.02,1.22,.86)*1.12${K ? '*' + vec(K.alp) : ''},b=texture2D(uR,vec2(w.x+vWp.y*.6,w.y+vWp.y*.4)*.085).rgb*vec3(1.3,1.28,1.32)${K ? '*' + vec(K.rock) : ''},c=texture2D(uG,w*.21).rgb*vec3(1.02,1.08,.8);c=mix(c,texture2D(uG,w*.043).rgb*1.05,.35)${K ? '*' + vec(K.grass) : ''};
-vec3 k=mix(a,c,smoothstep(.3,.72,vM.y+(n1-.5)*1.1));k=mix(k,b,smoothstep(.42,.6,vM.x+(n2-.5)*1.15+(n1-.5)*.9));k=mix(k,vec3(.93,.96,1.),smoothstep(.55,.62,${K ? (K.snow <= 0 ? '-1.' : (K.snow * 2.2 - 0.75).toFixed(2) + '+vM.z*.5') : 'vM.z'}+(n2-.5)*.5+(n1-.5)*1.3));vec3 fn=normalize(cross(dFdx(vWp),dFdy(vWp)));float st=smoothstep(.3,.62,1.-abs(fn.y));{vec3 tw=pow(abs(fn),vec3(4.));tw/=tw.x+tw.y+tw.z+.0001;vec3 cr=(texture2D(uR,vec2(vWp.z,vWp.y)*.055).rgb*tw.x+texture2D(uR,vWp.xz*.055).rgb*tw.y+texture2D(uR,vec2(vWp.x,vWp.y)*.055).rgb*tw.z)*vec3(1.25,1.22,1.26)${K ? '*' + vec(K.rock) : ''};cr*=.8+.2*sin(vWp.y*.85+n1*7.)+.12*n2;k=mix(k,cr,st);}
-diffuseColor.rgb=k*(.72+.56*n3)*(.85+.3*n2);`); };
+float distant=smoothstep(28.,245.,length(cameraPosition-vWp));
+vec3 a=mix(texture2D(map,w*.105).rgb,texture2D(map,w.yx*.027).rgb,mix(.23,.82,distant))*vec3(1.04,1.13,.94)*1.08${K ? '*' + vec(K.alp) : ''},b=texture2D(uR,vec2(w.x+vWp.y*.6,w.y+vWp.y*.4)*.085).rgb*vec3(1.3,1.28,1.32)${K ? '*' + vec(K.rock) : ''},c=texture2D(uG,w*.21).rgb*vec3(1.02,1.08,.8);c=mix(c,texture2D(uG,w*.043).rgb*1.05,mix(.18,.78,distant))${K ? '*' + vec(K.grass) : ''};
+vec3 k=mix(a,c,smoothstep(.3,.72,vM.y+(n1-.5)*1.1));k=mix(k,b,smoothstep(.42,.6,vM.x+(n2-.5)*1.15+(n1-.5)*.9));k=mix(k,vec3(.84,.9,.98)*(.93+.14*n2),smoothstep(.55,.62,${K ? (K.snow <= 0 ? '-1.' : (K.snow * 2.2 - 0.75).toFixed(2) + '+vM.z*.5') : 'vM.z'}+(n2-.5)*.5+(n1-.5)*1.3));vec3 fn=normalize(cross(dFdx(vWp),dFdy(vWp)));float st=smoothstep(.3,.62,1.-abs(fn.y));{vec3 tw=pow(abs(fn),vec3(4.));tw/=tw.x+tw.y+tw.z+.0001;vec3 cr=(texture2D(uR,vec2(vWp.z,vWp.y)*.055).rgb*tw.x+texture2D(uR,vWp.xz*.055).rgb*tw.y+texture2D(uR,vec2(vWp.x,vWp.y)*.055).rgb*tw.z)*vec3(1.25,1.22,1.26)${K ? '*' + vec(K.rock) : ''};cr*=.8+.2*sin(vWp.y*.85+n1*7.)+.12*n2;k=mix(k,cr,st);}
+diffuseColor.rgb=k*(.69+.62*n3)*(.85+.3*n2);`); };
   const wetN = groundN.clone(); wetN.repeat.set(1, 1); const waterM = new THREE.MeshStandardMaterial({ color: K?.water || '#0e5a50', roughness: 0.07, metalness: 0.1, normalMap: wetN, normalScale: new THREE.Vector2(0.1, 0.1), envMapIntensity: 1.7 });
 
   // ── 나무와 풀 ── 늘 보는 쪽을 향하는 그림. 왼쪽 두 칸은 전나무
@@ -60,7 +63,7 @@ diffuseColor.rgb=k*(.72+.56*n3)*(.85+.3*n2);`); };
     const C = 512; g.drawImage(trees.image, C, 0, C, 1024, C * 2, 0, C, 1024); g.drawImage(trees.image, C * 3, 0, C, 1024, C * 3, 0, C, 1024); seed = 91;
     for (let c = 0; c < 2; c++) { const cx = C * (c + 0.5), wide = c ? 205 : 165; g.fillStyle = '#3a2d20'; g.fillRect(cx - 9, 880, 18, 144); for (let pass = 0; pass < 2; pass++) for (let y = 36; y < 960; y += 11) { const t = (y - 30) / 930, half = wide * Math.pow(t, 0.82) * (0.86 + 0.2 * Math.sin(y * 0.19 + c)), n = 5 + t * 26 | 0; for (let i = 0; i < n; i++) { const u = (R() * 2 - 1), x = cx + u * half * rr(0.5, 1), len = (12 + t * 34) * rr(0.7, 1.2), sh = pass ? rr(0.75, 1.25) : rr(0.35, 0.6), lit = (u < 0 ? 1.1 : 0.85) * sh; g.strokeStyle = `rgb(${38 * lit | 0},${74 * lit | 0},${46 * lit | 0})`; g.lineWidth = rr(3, 8); g.lineCap = 'round'; g.beginPath(); g.moveTo(x - u * len * 0.5, y - len * 0.12); g.quadraticCurveTo(x, y + len * 0.1, x + u * len * 0.7, y + len * rr(0.25, 0.6)); g.stroke(); } } }
   });
-  const uT = { value: 0 }, plantM = (map, cut, tint) => new THREE.ShaderMaterial({ uniforms: { map: { value: map }, uT, haze: { value: new THREE.Color(HAZE) } }, alphaToCoverage: true,
+  const uT = { value: 0 }, plantM = (map, cut, tint) => new THREE.ShaderMaterial({ uniforms: { map: { value: map }, uT, haze: { value: new THREE.Color(HAZE).convertLinearToSRGB() } }, alphaToCoverage: true,
     vertexShader: `attribute vec3 iP;attribute vec4 iS;varying vec2 vU;varying float vF,vB,vY;uniform float uT;
 void main(){vec3 r=normalize(vec3(viewMatrix[0][0],0.,viewMatrix[2][0]));float c=floor(iS.z),m=iS.w<0.?-1.:1.;vec3 w=iP+r*position.x*iS.x+vec3(0.,position.y*iS.y,0.);w.xz+=r.xz*sin(uT*1.3+iP.x*.7+iP.z*.4)*.012*position.y*position.y*iS.y;
 vec4 v=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*v;vU=vec2((c+.5+position.x*m*.985)/4.,position.y*.985+.006);vB=abs(iS.w);vY=position.y;vF=-v.z;}`,
@@ -68,7 +71,7 @@ vec4 v=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*v;vU=vec2((c+.5+positi
 void main(){vec4 c=texture2D(map,vU);float a=clamp((c.a-${cut})/max(fwidth(c.a),.0001)+.5,0.,1.);if(a<.05)discard;vec3 k=c.rgb*vB*mix(.62,1.1,vY)*${tint};${K ? cap(K) : ''}gl_FragColor=vec4(k,a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
-gl_FragColor.rgb=mix(gl_FragColor.rgb,pow(haze,vec3(1./2.2)),smoothstep(${F0.toFixed(1)},${F1.toFixed(1)},vF)*.95);}` });
+gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,smoothstep(${F0.toFixed(1)},${F1.toFixed(1)},vF)*.95);}` });
   const treeM = plantM(firs, '.4', K?.tree ? tint(K, K.tree) : 'vec3(1.15,1.12,1.)'), bushM = plantM(bush, '.38', K ? tint(K, K.grass, 1.05) : 'vec3(1.12,1.05,.86)'), card = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const plants = (list, mat, g) => { if (K) list = mat === treeM ? K.tree ? list.filter((q, i) => i * 0.618 % 1 < (K.treeMix ?? 1)) : [] : K.snow > 0.75 ? [] : list; if (!list.length) return; const I = new THREE.InstancedBufferGeometry(); I.index = card.index; I.setAttribute('position', card.attributes.position); I.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(q => q.slice(0, 3))), 3)); I.setAttribute('iS', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(q => q.slice(3))), 4)); I.instanceCount = list.length; const b = new THREE.Box3(); for (const q of list) b.expandByPoint(t1.set(q[0], q[1], q[2])); I.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); I.boundingSphere.radius += 14; const m = new THREE.Mesh(I, mat); m.userData.own = true; g.add(m); };
   const stoneG = [1, 2, 3].map(k => { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { t1.fromBufferAttribute(p, i); const n = 1 + 0.22 * Math.sin(t1.x * 3.1 + k) * Math.sin(t1.y * 2.7 + k * 2) + 0.16 * Math.sin(t1.z * 5.3 + k * 3) + 0.1 * Math.sin(t1.x * 9 + t1.y * 7); p.setXYZ(i, t1.x * n, t1.y * n * 0.7, t1.z * n); } g.computeVertexNormals(); return g; }), stoneM = new THREE.MeshLambertMaterial({ map: rock, color: K ? new THREE.Color(...K.rock.map(v => Math.min(1, v * 0.85))) : '#d9dadd' });

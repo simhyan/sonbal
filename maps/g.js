@@ -76,19 +76,21 @@ const deerParts = (k, ox, oz, sc, stag) => {
 
 export const MAPS = {
   // ── 1. 줄타기: 비 갠 뒤 맑게 갠 밤 도시 ──
-  swing_night: {
+  swing_night: { photo: 'swing_night',
     name: '비 갠 밤',
-    haze: '#1e2b42',
-    fog: [90, 620],
+    exposure: 1.19,
+    haze: '#373739',
+    fog: [54, 529],
     hemi: ['#5e7cb5', '#232a38', 1.48],
-    sun: ['#bdd6ff', 1.18, [-0.44, 0.54, -0.72]], // 앞쪽 비스듬한 달빛으로 젖은 지붕과 강물 반사 강조
+    sun: ['#bdd6ff', 0.59, [-0.41, 0.62, -0.67]], // 앞쪽 비스듬한 달빛으로 젖은 지붕과 강물 반사 강조
     sky: {
       low: '#23324d',
       mid: '#101b33',
       high: '#060b18',
       cloudDark: '#0f182c',
       cloudLight: '#3c5076',
-      cover: 0.36, // 비 갠 뒤 걷히는 구름
+      scale: 2.6,
+      cover: 0.48, // 비 갠 뒤 걷히는 구름
       glow: '#92b8f2',
       stars: 0.74,
       aurora: 0,
@@ -273,19 +275,21 @@ export const MAPS = {
   },
 
   // ── 2. 패러글라이딩: 오로라 뜬 밤 설산과 얼음 호수 ──
-  glide_aurora: {
+  glide_aurora: { photo: 'glide_aurora',
     name: '오로라 밤',
-    haze: '#1c3147',
-    fog: [85, 540],
+    exposure: 1.14,
+    haze: '#5d6874',
+    fog: [69, 518],
     hemi: ['#5d8fb8', '#293d52', 1.55],
-    sun: ['#cfe6ff', 1.35, [-0.4, 0.48, -0.78]], // 앞쪽에서 눈 능선을 조각하는 맑은 설원 달빛
+    sun: ['#cfe6ff', 1.35, [-0.44, 0.29, -0.85]], // 앞쪽에서 눈 능선을 조각하는 맑은 설원 달빛
     sky: {
       low: '#1e364d',
       mid: '#0c1c33',
       high: '#040915',
       cloudDark: '#0e1b2d',
       cloudLight: '#2e4e68',
-      cover: 0.22,
+      scale: 1.7,
+      cover: 0.095,
       glow: '#a8d4ff',
       stars: 0.95,
       aurora: 0.95, // 밤하늘을 가로지르는 오로라
@@ -438,19 +442,21 @@ export const MAPS = {
   },
 
   // ── 3. 썰매차: 황금빛 사막과 오아시스 ──
-  luge_oasis: {
+  luge_oasis: { photo: 'luge_oasis',
     name: '황금 사막',
-    haze: '#edd4ab',
-    fog: [48, 290],
+    exposure: 1,
+    haze: '#aba992',
+    fog: [34, 234],
     hemi: ['#ffe8c4', '#b88754', 2.05],
-    sun: ['#ffe0a6', 2.9, [0.58, 0.42, -0.7]], // 늦은 오후 앞쪽에서 길게 내리쬐는 황금 햇살
+    sun: ['#ffe0a6', 2.9, [0.63, 0.13, -0.76]], // 늦은 오후 앞쪽에서 길게 내리쬐는 황금 햇살
     sky: {
       low: '#efd4a6',
       mid: '#7eb2d8',
       high: '#2e6aa8',
       cloudDark: '#d8c2a4',
       cloudLight: '#fff4e0',
-      cover: 0.18,
+      scale: 3.4,
+      cover: 0.055,
       glow: '#ffcf82',
       stars: 0,
       aurora: 0,

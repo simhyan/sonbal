@@ -1,0 +1,20 @@
+하늘 사진: Poly Haven (polyhaven.com), CC0. 2k HDR을 줄여 webp로 바꿈.
+sky.webp <- https://polyhaven.com/a/kloofendal_43d_clear_puresky
+forest.webp <- https://polyhaven.com/a/kloofendal_misty_morning_puresky
+luge_alps.webp <- https://polyhaven.com/a/kloofendal_overcast_puresky
+luge_maple.webp <- https://polyhaven.com/a/lonely_road_afternoon_puresky
+luge_jungle.webp <- https://polyhaven.com/a/mud_road_puresky
+luge_oasis.webp <- https://polyhaven.com/a/wasteland_clouds_puresky
+sea.webp <- https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+skate_sakura.webp <- https://polyhaven.com/a/citrus_orchard_road_puresky
+skate_sunset.webp <- https://polyhaven.com/a/the_sky_is_on_fire
+skate_starlight.webp <- https://polyhaven.com/a/qwantani_moon_noon_puresky
+alps.webp <- https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky
+glide_canyon.webp <- https://polyhaven.com/a/drackenstein_quarry_puresky
+glide_lagoon.webp <- https://polyhaven.com/a/sunflowers_puresky
+glide_aurora.webp <- https://polyhaven.com/a/kloppenheim_02_puresky
+dusk.webp <- https://polyhaven.com/a/kloppenheim_06_puresky
+swing_blossom.webp <- https://polyhaven.com/a/rustig_koppie_puresky
+swing_noel.webp <- https://polyhaven.com/a/qwantani_dusk_2_puresky
+swing_stratus.webp <- https://polyhaven.com/a/farm_field_puresky
+swing_night.webp <- https://polyhaven.com/a/kloppenheim_07_puresky

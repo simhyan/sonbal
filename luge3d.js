@@ -4,31 +4,57 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeProps, makeHeaven, makeWeather, vec, tint as hue, cap, bloom, HASH } from './mapkit.js?v=113';
+import { makeProps, makeHeaven, makeWeather, vec, tint as hue, cap, bloom, HASH } from './mapkit.js?v=117';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), UP = new V3(0, 1, 0), FW = new V3(0, 0, 1), t1 = new V3(), t2 = new V3(), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4();
 const CH = 50, SEE = 260;
 
-export async function makeRide(canvas, { HW, board = false, K = null }) { const HAZE = K?.haze || '#cfdcd6', F0 = K ? K.fog[0] : 30, F1 = K ? Math.min(SEE, K.fog[1]) : SEE; // K: 새 맵의 값(maps.js)
+export async function makeRide(canvas, { HW, board = false, K = null }) {
+  const forest = { photo: 'forest',
+    haze: '#949397', fog: [19, 177], exposure: 1.03,
+    hemi: ['#d6e7f0', '#77805a', 1.84], sun: ['#ffe1aa', 1.28, [4.84, 6.11, -4.03]],
+    sky: { low: '#f7e5c8', mid: '#a6c6cd', high: '#497690', cloudDark: '#96a9aa', cloudLight: '#fff4dc', glow: '#ffe5b1', cover: .52 }
+  }, skyRide = { photo: 'sky',
+    haze: '#cbd4dc', fog: [38, 190], exposure: .96,
+    hemi: ['#d8ecff', '#89987c', 1.7], sun: ['#fff3df', 3.08, [-5.84, 7.0, -4.67]],
+    sky: { low: '#deedff', mid: '#84b7df', high: '#315e99', cloudDark: '#95aec8', cloudLight: '#ffffff', glow: '#fff4d9', cover: .35, scale: 1.15 }
+  }, coast = { photo: 'sea',
+    haze: '#b6b9c5', fog: [45, 258], exposure: .99,
+    hemi: ['#d3f2ff', '#99b6af', 1.68], sun: ['#fff0cf', 3.05, [6.2, 7.94, -3.54]],
+    sky: { low: '#d4f0ee', mid: '#67bcd6', high: '#2368a1', cloudDark: '#91b1c1', cloudLight: '#fffcf5', glow: '#ffefc8', cover: .21, scale: 2.4 }
+  };
   // board: 스케이트보드. 길과 숲은 같이 쓰고 찻길·난간·바위·사람·보는 눈이 다르다
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.06; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true); renderer.autoClear = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true); renderer.autoClear = false;
   const scene = new THREE.Scene(), TL = new THREE.TextureLoader(), GL = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), rep = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const tex = async (n, color = true) => { const t = await TL.loadAsync(n); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const WHO = ['Male_Child_01', 'Female_Child_01', 'Male_Adult_13', 'Female_Adult_01', 'Male_Child_02', 'Sports_Male_04'];
-  const [sky, groundN, trees, bush, grass, dirt, ...men] = await Promise.all([tex('court/sky.webp'), tex('court/ground_n.webp', false), tex('luge/trees.webp'), tex('luge/bush.webp'), tex('luge/grass.webp'), tex('luge/dirt.webp'), ...WHO.map(n => GL.loadAsync(`court/${n}.low.glb`).then(g => g.scene))]);
+  const [groundN, trees, bush, grass, dirt, ...men] = await Promise.all([tex('court/ground_n.webp', false), tex('luge/trees.webp'), tex('luge/bush.webp'), tex('luge/grass.webp'), tex('luge/dirt.webp'), ...WHO.map(n => GL.loadAsync(`court/${n}.low.glb`).then(g => g.scene))]);
   [groundN, grass, dirt].forEach(rep); const rock = board ? rep(await tex('glide/rock.webp')) : null;
 
-  renderer.setClearColor(K?.haze || '#a9bdb0', 1);
   // ── 빛과 하늘 ──
-  scene.fog = new THREE.Fog(HAZE, F0, F1); scene.add(new THREE.HemisphereLight(...(K?.hemi || ['#e6eef5', '#7a8768', 2.35])));
-  const sun = new THREE.DirectionalLight(K?.sun[0] || '#fff6e4', K?.sun[1] ?? 2.1), SUN = new V3(5, 9, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.015; sun.shadow.radius = 2; Object.assign(sun.shadow.camera, { left: -3.2, right: 3.2, top: 3.2, bottom: -3.2, near: 1, far: 24 }); scene.add(sun, sun.target);
+  const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), SUN = new V3(); scene.add(hemi);
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.00038; sun.shadow.normalBias = 0.022; sun.shadow.radius = 2; Object.assign(sun.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 1, far: 40 }); scene.add(sun, sun.target);
   const mesh = (geo, mat, x = 0, y = 0, z = 0, o = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); o.add(m); return m; };
   const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * R();
-  const far = new THREE.Group(); scene.add(far); const pale = cv(1024, 512, (g, w, h) => { g.drawImage(sky.image, 0, 0, w, h); const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, board ? 'rgba(90,150,225,.35)' : 'rgba(222,230,236,.5)'); q.addColorStop(0.6, board ? 'rgba(190,215,236,.3)' : 'rgba(226,233,236,.72)'); q.addColorStop(1, 'rgba(222,231,230,.95)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }); pale.wrapS = THREE.MirroredRepeatWrapping; pale.repeat.set(4, 1); // 엷은 구름이 낀 하늘
-  const dome = mesh(new THREE.CylinderGeometry(300, 300, 240, 48, 1, true), new THREE.MeshBasicMaterial({ map: pale, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false, color: '#f4f6f2' }), 0, 96, 0, far); dome.renderOrder = -9; dome.rotation.y = 0.5; if (K) { far.remove(dome); makeHeaven(renderer, scene, far, K); }
+  const far = new THREE.Group(); scene.add(far);
+  const fogRange = { value: new THREE.Vector2() }, haze = { value: new THREE.Color() };
+  let activeLight, heaven;
+  function illuminate(light) {
+    if (activeLight === light) return;
+    heaven?.dispose();
+    heaven = makeHeaven(renderer, scene, far, light);
+    activeLight = light;
+    heaven.dome.position.y = 8;
+    SUN.copy(heaven.sun).multiplyScalar(18);
+    sun.color.set(light.sun[0]); sun.intensity = light.sun[1];
+    hemi.color.set(light.hemi[0]); hemi.groundColor.set(light.hemi[1]); hemi.intensity = light.hemi[2];
+    scene.fog = new THREE.Fog(light.haze, light.fog[0], Math.min(SEE, light.fog[1]));
+    renderer.setClearColor(light.haze, 1);
+    fogRange.value.set(scene.fog.near, scene.fog.far); haze.value.copy(scene.fog.color).convertLinearToSRGB();
+  }
   const ridge = (y0, amp, c0, c1, sd) => cv(2048, 256, (g, w, h) => { // 먼 산줄기: 숲으로 덮인 산이 겹겹이
     seed = sd; const a = Array.from({ length: 5 }, () => [1 + (R() * 7 | 0), R() * 7, R()]), top = x => y0 * h + a.reduce((s, [f, p, k], i) => s + Math.sin(x / w * Math.PI * 2 * f + p) * amp * h * k / (1 + i * 0.5), 0) + R() * 2.4;
     const q = g.createLinearGradient(0, y0 * h - amp * h, 0, h); q.addColorStop(0, c0); q.addColorStop(1, c1); g.fillStyle = q; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 2) g.lineTo(x, top(x)); g.lineTo(w, h); g.fill();
@@ -36,9 +62,6 @@ export async function makeRide(canvas, { HW, board = false, K = null }) { const 
   });
   [[0.5, 0.2, K?.ridges[0][0] || '#9fb7c3', K?.ridges[0][1] || '#c6d5d6', 5, 280, 95, 14], [0.45, 0.24, K?.ridges[1][0] || '#7f9f97', K?.ridges[1][1] || '#bccdc4', 23, 268, 66, 0]].forEach(([a, b, c, d, e, r, h, y], i) => { const t = ridge(a, b, c, d, e); t.wrapS = THREE.RepeatWrapping; const m = mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, transparent: true, fog: false, depthWrite: false, toneMapped: false }), 0, y, 0, far); m.renderOrder = -8 + i; });
   if (K ? K.sea : board) { const t = cv(1024, 64, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, K?.haze || '#a9cde6'); q.addColorStop(0.25, K?.sea || '#5b9fce'); q.addColorStop(1, K?.sea || '#2f78b0'); g.fillStyle = q; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const y = R() * R() * h; g.fillStyle = `rgba(255,255,255,${0.1 + R() * 0.35})`; g.fillRect(R() * w, y, 2 + R() * 9, 0.7 + y * 0.02); } }); const m = mesh(new THREE.CylinderGeometry(262, 262, 34, 48, 1, true), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }), 0, -6, 0, far); m.renderOrder = -5; } // 멀리 보이는 바다
-  if (!K) { // 차의 광택에 비치는 하늘과 숲
-    const pm = new THREE.PMREMGenerator(renderer), e = new THREE.Scene(); e.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;void main(){vec3 c=mix(vec3(.10,.13,.07),vec3(.22,.30,.17),smoothstep(-.3,.15,p.y));c=mix(c,vec3(.78,.88,1.),smoothstep(.12,.45,p.y));c+=vec3(1.6,1.5,1.2)*smoothstep(.9,.98,dot(normalize(p),normalize(vec3(.45,.8,.3))));gl_FragColor=vec4(c,1.);}' }))); scene.environment = pm.fromScene(e, 0.03).texture; scene.environmentIntensity = 0.42;
-  }
 
   // ── 바닥 재료 ──
   const roadT = board ? rep(cv(1024, 1024, (g, w, h) => { // 아스팔트 찻길: 가운데 노란 두 줄, 가장자리 흰 줄
@@ -67,9 +90,10 @@ export async function makeRide(canvas, { HW, board = false, K = null }) { const 
       s.uniforms.uS = { value: shadeT }; s.uniforms.uD = { value: dirt };
       s.vertexShader = `varying vec3 vWp;${soil ? 'attribute float soil;varying float vSo;' : ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvWp=(modelMatrix*vec4(position,1.)).xyz;${soil ? 'vSo=soil;' : ''}`);
       s.fragmentShader = `uniform sampler2D uS,uD;varying vec3 vWp;${soil ? 'varying float vSo;' : ''}\n` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${soil ? 'float nz=texture2D(uS,vWp.xz*.11).g;diffuseColor.rgb=mix(diffuseColor.rgb*' + (K ? vec(K.ground) : 'vec3(1.)') + ',texture2D(uD,vWp.xz*.45).rgb*' + (K ? vec(K.soil) : 'vec3(1.)') + ',smoothstep(.35,.65,vSo+(nz-.6)*.8));' + (K?.snowy ? `diffuseColor.rgb=mix(diffuseColor.rgb,${vec(new THREE.Color(K.cover).toArray())}*(.86+.2*nz),smoothstep(${(1 - K.snowy).toFixed(2)},${(1.15 - K.snowy * 0.6).toFixed(2)},.5+nz*.5));` : '') + 'diffuseColor.rgb*=.75+.5*texture2D(uS,vWp.zx*.031).g;' : ''}diffuseColor.rgb*=texture2D(uS,vWp.xz*.075).rgb;`);
+      if (!soil) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+.28*(texture2D(uS,vWp.xz*.23).g-.7),.26,1.);');
     }; m.customProgramCacheKey = () => 'shady' + !!soil + (K?.name || ''); return m;
   };
-  const roadM = shady(new THREE.MeshStandardMaterial({ map: roadT, normalMap: groundN, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.9, metalness: 0 })), landM = shady(new THREE.MeshLambertMaterial({ map: grass }), true);
+  const roadM = shady(new THREE.MeshStandardMaterial({ map: roadT, normalMap: groundN, normalScale: new THREE.Vector2(0.32, 0.32), roughness: K?.weather === 'rain' ? .43 : .83, metalness: 0 })), landM = shady(new THREE.MeshLambertMaterial({ map: grass }), true);
   const curbT = board ? rep(cv(256, 256, (g, w, h) => { seed = 9; g.fillStyle = K?.edge || '#9b978c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const c = rr(70, 190) | 0; g.fillStyle = `rgba(${c},${c - 4},${c - 14},.5)`; g.beginPath(); g.ellipse(R() * w, R() * h, rr(1, 5), rr(1, 4), R() * 3, 0, 7); g.fill(); } })) : rep(cv(256, 256, (g, w, h) => { // 노랑·검정 줄무늬
     seed = 9; g.fillStyle = K?.edge || '#cdb03c'; g.fillRect(0, 0, w, h); g.fillStyle = K ? 'rgba(20,20,20,.18)' : '#34352f'; for (let x = -1; x < 3; x++) { g.beginPath(); g.moveTo(x * 128, 0); g.lineTo(x * 128 + 64, 0); g.lineTo(x * 128 + 128, h); g.lineTo(x * 128 + 64, h); g.fill(); }
     for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(${R() < 0.6 ? '150,142,126' : '50,46,36'},${rr(0.06, 0.4)})`; g.beginPath(); g.ellipse(R() * w, R() * h, rr(1, 7), rr(1, 4), R() * 3, 0, 7); g.fill(); }
@@ -77,16 +101,16 @@ export async function makeRide(canvas, { HW, board = false, K = null }) { const 
 
   // ── 나무와 덤불 ── 늘 보는 쪽을 향하는 실사 그림
   const uT = { value: 0 }, plantM = (map, cut, tint) => new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, uT, haze: { value: new THREE.Color(HAZE) } }, alphaToCoverage: true,
+    uniforms: { map: { value: map }, uT, haze, fogRange }, alphaToCoverage: true,
     vertexShader: `attribute vec3 iP;attribute vec4 iS;varying vec2 vU;varying float vF,vB,vY,vH;uniform float uT;
 void main(){vec3 r=normalize(vec3(viewMatrix[0][0],0.,viewMatrix[2][0]));float c=floor(iS.z),m=iS.w<0.?-1.:1.;vec3 w=iP+r*position.x*iS.x+vec3(0.,position.y*iS.y,0.)+r*(fract(iS.z)-.5)*position.y*position.y*iS.y;
 w.xz+=r.xz*sin(uT*1.3+iP.x*.7+iP.z*.4)*.01*position.y*position.y*iS.y;vec4 v=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*v;
 vU=vec2((c+.5+position.x*m*.985)/4.,position.y*.985+.006);vB=abs(iS.w);${HASH}vY=position.y;vF=-v.z;}`,
-    fragmentShader: `uniform sampler2D map;uniform vec3 haze;varying vec2 vU;varying float vF,vB,vY,vH;
+    fragmentShader: `uniform sampler2D map;uniform vec3 haze;uniform vec2 fogRange;varying vec2 vU;varying float vF,vB,vY,vH;
 void main(){vec4 c=texture2D(map,vU);float a=clamp((c.a-${cut})/max(fwidth(c.a),.0001)+.5,0.,1.);if(a<.05)discard;vec3 k=c.rgb*vB*mix(.6,1.08,vY);k=mix(vec3(dot(k,vec3(.3,.6,.1))),k,.72)*vec3(1.1,1.04,.94)*${K && tint ? hue(K, tint) : 'vec3(1.)'};${map === trees ? bloom(K) : ''}${cap(K)}gl_FragColor=vec4(k,a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
-gl_FragColor.rgb=mix(gl_FragColor.rgb,pow(haze,vec3(1./2.2)),smoothstep(${F0.toFixed(1)},${F1.toFixed(1)},vF)*.93);}`,
+gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,smoothstep(fogRange.x,fogRange.y,vF)*.93);}`,
   });
   const treeM = plantM(trees, '.4', K?.tree), bushM = plantM(bush, '.38', K?.bush), card = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const plants = (list, mat, g) => {
@@ -312,7 +336,9 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,pow(haze,vec3(1./2.2)),smoothstep(${F0.toF
   const crew = men.map(board ? boarder : rider), barO = [], padO = [], roadside = new THREE.Group(); scene.add(roadside);
   const wipe = o => o.traverse(q => { if (q.userData.own) q.geometry.dispose(); if (q.isInstancedMesh) q.dispose(); });
   function reset(m) { // 새 길
-    for (const c of chunks) { scene.remove(c.g); wipe(c.g); } wipe(roadside); roadside.children.forEach(q => { if (q.userData.drop) q.dispose(); }); roadside.clear(); bob.length = 0; T = m.track; world = m; chunks = []; props = K && (props || makeProps(K, 7, { gap: s => s < 6 })); const sky = T.map === 'sky'; sky ? padPaint('#00b84a', '#d8ff3e') : padPaint('#0b4dff', '#7df3ff'); if (sky) skyWorld(); else for (let c = 0; c * CH - 30 < T.LEN + 240; c++) { const q = chunk(c); chunks.push(q); scene.add(q.g); }
+    for (const c of chunks) { scene.remove(c.g); wipe(c.g); } wipe(roadside); roadside.children.forEach(q => { if (q.userData.drop) q.dispose(); }); roadside.clear(); bob.length = 0; T = m.track; world = m; chunks = []; props = K && (props || makeProps(K, 7, { gap: s => s < 6 })); const sky = T.map === 'sky';
+    illuminate(K || (board ? coast : sky ? skyRide : forest));
+    sky ? padPaint('#00b84a', '#d8ff3e') : padPaint('#0b4dff', '#7df3ff'); if (sky) skyWorld(); else for (let c = 0; c * CH - 30 < T.LEN + 240; c++) { const q = chunk(c); chunks.push(q); scene.add(q.g); }
     const signs = sky ? skyKit().gates : gates; for (const q of [...gates, ...(kit?.gates || [])]) q.visible = signs.includes(q);
     [T.START, T.LEN].forEach((s, i) => { const p = T.pos(s), g = signs[i]; g.position.set(p.x, p.y, p.z); g.rotation.y = -p.h; });
     for (const r of T.ramps) { const a = T.pos(r.s + T.UP + 1), g = new THREE.Group(); g.position.set(a.x, a.y, a.z); g.rotation.y = -a.h; const w = mesh(arrowG, postM, 0, 7.4, 0, g); w.scale.setScalar(1.7); mesh(arrowG, arrowE, 0, 0, 0, w).scale.set(1.16, 1.14, 1.6); bob.push(w); roadside.add(g); }

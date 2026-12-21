@@ -42,19 +42,45 @@ export function makeProps(K, seed0, { gap = null } = {}) {
 const NOISE = `float h(vec3 q){q=fract(q*.3183+.1);q*=17.;return fract(q.x*q.y*q.z*(q.x+q.y+q.z));}
 float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float f5(vec3 q){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*n(q);q=q*2.03+7.1;a*=.5;}return s;}`;
+const PHOTO_U = { sky: 0.6001, forest: 0.6182, luge_alps: 0.582, luge_maple: 0.6001, luge_jungle: 0.2544, luge_oasis: 0.5996, sea: 0.5947, skate_sakura: 0.5811, skate_sunset: 0.6675, skate_starlight: 0.6001, alps: 0.5996, glide_canyon: 0.6001, glide_lagoon: 0.6001, glide_aurora: 0.5986, dusk: 0.6069, swing_blossom: 0.5972, swing_noel: 0.6045, swing_stratus: 0.6006, swing_night: 0.5996 }; // 사진 속 해가 있는 가로 자리(0~1)
 export function makeHeaven(renderer, scene, far, K) {
-  const S = K.sky, C = c => vec(new THREE.Color(c).toArray()), sun = new V3(...K.sun[2]).normalize(), night = (S.stars || 0) > 0.3, cov = 0.66 - 0.28 * (S.cover ?? 0.4);
+  const S = K.sky, C = c => vec(new THREE.Color(c).toArray()), sun = new V3(...K.sun[2]).normalize(), night = (S.stars || 0) > 0.3, cov = 0.69 - 0.37 * (S.cover ?? 0.4);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMappingExposure = K.exposure ?? 1;
   const frag = `${NOISE}
-vec3 sky(vec3 d){vec3 sun=${vec(sun.toArray())};float y=max(d.y,0.),sd=max(dot(d,sun),0.);vec3 c=mix(${C(S.low)},${C(S.mid)},smoothstep(0.,.3,y));c=mix(c,${C(S.high)},smoothstep(.22,.85,y));c+=${C(S.glow)}*pow(sd,7.)*.3;
-${night ? `vec3 w=d*210.;vec3 ce=floor(w);float st=h(ce+3.);vec3 of=fract(w)-.5;c+=vec3(.9,.95,1.1)*step(${num(1 - 0.022 * S.stars)},st)*smoothstep(.42,.0,length(of))*smoothstep(.02,.2,d.y)*(.4+1.5*h(ce+9.));float mw=exp(-pow(dot(d,normalize(vec3(.55,-.35,.75)))*3.4,2.));c+=vec3(.16,.17,.26)*mw*smoothstep(.35,.75,f5(d*5.+2.))*smoothstep(.0,.3,d.y)*${num(S.stars)};` : ''}
+vec3 sky(vec3 d){vec3 sun=${vec(sun.toArray())};float y=max(d.y,0.),sd=clamp(dot(d,sun),0.,1.);vec3 c=mix(${C(S.low)},${C(S.mid)},1.-exp(-6.*y));c=mix(c,${C(S.high)},smoothstep(.12,.86,y));
+${night ? `vec3 w=d*210.;vec3 ce=floor(w);float st=h(ce+3.);vec3 of=fract(w)-.5;c+=vec3(.9,.95,1.1)*step(${num(1 - 0.022 * S.stars)},st)*(1.-smoothstep(.04,.42,length(of)))*smoothstep(.02,.2,d.y)*(.4+1.5*h(ce+9.));float lat=dot(d,normalize(vec3(.55,-.35,.75)));float mw=exp(-11.56*lat*lat);c+=vec3(.035,.044,.08)*mw*smoothstep(.35,.75,f5(d*5.+2.))*smoothstep(.0,.3,d.y)*${num(S.stars)};` : ''}
 ${S.aurora ? `for(int i=0;i<3;i++){float fi=float(i),az=atan(d.x,-d.z)+fi*.35,wv=.3+fi*.13+.1*sin(az*2.3+fi*2.)+.05*sin(az*6.1+fi);float e=d.y-wv,r=smoothstep(0.,.02,e)*exp(-max(e,0.)*(5.5+fi))*(.45+.75*n(vec3(az*13.,fi*5.,1.)))*(.5+.6*n(vec3(az*2.,fi*3.,4.)));c+=mix(vec3(.08,.95,.48),vec3(.5,.16,.85),smoothstep(.0,.34,e))*r*.75*${num(S.aurora)};}` : ''}
-vec3 q=vec3(d.x,d.y*2.2,d.z)*3.+vec3(4.,1.,6.);float m=f5(q),a=smoothstep(${num(cov)},${num(cov + 0.15)},m)*smoothstep(.0,.1,d.y),l=f5(q+sun*.3),sh=clamp(.55+(m-l)*3.2,0.,1.);c=mix(c,mix(${C(S.cloudDark)},${C(S.cloudLight)}*1.08,sh),a*.92);
-c+=${C(S.glow)}*(pow(sd,${night ? '2600.' : '800.'})*${night ? '5.' : '4.'}+pow(sd,50.)*.32)*(1.-a*.6);return c;}`;
+vec3 glow=${C(S.glow)};
+float distSun=length(d-sun);
+c+=glow*(.18*pow(sd,8.)+.52*exp(-12.*distSun))*${night ? '.12' : '1.'};
+${night ? 'c=mix(c,glow*(.86+.45*n(d*320.)),1.-smoothstep(.012,.015,distSun));' : 'c+=glow*(7.*(1.-smoothstep(.005,.008,distSun))+1.4*exp(-48.*distSun));'}
+vec3 q=d*${num(S.scale ?? 1.8)}/(.21+y)+vec3(4.,1.,${num(6+sun.x*5)});
+float m=f5(q),l=f5(q+sun*.19);
+float a=smoothstep(${num(cov)},${num(cov+.14)},m)*smoothstep(.01,.16,y);
+float sh=clamp(.42+3.6*(m-l)+.28*y,0.,1.);
+vec3 cloud=mix(${C(S.cloudDark)},${C(S.cloudLight)},sh);
+cloud+=glow*(1.-a)*pow(sd,14.)*${night ? '.04' : '.72'};
+c=mix(c,cloud,a);
+return mix(${C(K.haze)},c,smoothstep(0.,.09,y)*${S.cover > .75 ? '.76' : '1.'});}`;
   const V = 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', old = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
-  const e = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer); e.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: V, fragmentShader: frag + `varying vec3 p;void main(){vec3 d=normalize(p);vec3 c=sky(d);if(d.y<0.)c=mix(c,${C(K.hemi[1])}*.6,smoothstep(0.,-.2,d.y));gl_FragColor=vec4(c,1.);}` }))); scene.environment = pm.fromScene(e, 0.01).texture; scene.environmentIntensity = night ? 0.8 : 0.55;
-  const rt = new THREE.WebGLRenderTarget(2048, 768, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: frag + 'varying vec2 vU;void main(){float a=vU.x*6.2831853,e=mix(-.12,1.5707,vU.y);gl_FragColor=vec4(sky(vec3(sin(a)*cos(e),sin(e),-cos(a)*cos(e))),1.);}' })); q.frustumCulled = false; const e2 = new THREE.Scene(); e2.add(q);
+  const e = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer); e.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: V, fragmentShader: frag + `varying vec3 p;void main(){vec3 d=normalize(p);vec3 c=sky(d);if(d.y<0.)c=mix(c,${C(K.hemi[1])}*.6,smoothstep(0.,.2,-d.y));gl_FragColor=vec4(c,1.);}` }))); const env = pm.fromScene(e, 0.01); scene.environment = env.texture; scene.environmentIntensity = night ? 0.8 : 0.55;
+  const rt = new THREE.WebGLRenderTarget(2048, 768, { colorSpace: THREE.SRGBColorSpace, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: frag + 'varying vec2 vU;void main(){float a=vU.x*6.2831853,e=mix(-.12,1.5707,vU.y);gl_FragColor=vec4(sky(vec3(sin(a)*cos(e),sin(e),-cos(a)*cos(e))),1.);}' })); q.frustumCulled = false; const e2 = new THREE.Scene(); e2.add(q);
   renderer.setScissorTest(false); renderer.setRenderTarget(rt); renderer.render(e2, new THREE.Camera()); renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.toneMapping = old; rt.texture.wrapS = THREE.RepeatWrapping;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(200, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { map: { value: rt.texture } }, vertexShader: V, fragmentShader: 'varying vec3 p;uniform sampler2D map;void main(){vec3 d=normalize(p);float a=atan(d.x,-d.z)/6.2831853;a=a<0.?a+1.:a;float v=(asin(d.y)+.12)/1.6907;gl_FragColor=vec4(textureGrad(map,vec2(a,clamp(v,.002,.998)),vec2(.0004),vec2(.0004)).rgb,1.);\n#include <colorspace_fragment>\n}' })); dome.renderOrder = -9; dome.frustumCulled = false; far.add(dome); return { sun, night };
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(200, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { map: { value: rt.texture } }, vertexShader: V, fragmentShader: 'varying vec3 p;uniform sampler2D map;void main(){vec3 d=normalize(p);float a=atan(d.x,-d.z)/6.2831853;a=a<0.?a+1.:a;float v=(asin(clamp(d.y,-1.,1.))+.12)/1.6907;gl_FragColor=vec4(texture2D(map,vec2(a,clamp(v,.002,.998))).rgb,1.);\n#include <colorspace_fragment>\n}' })); dome.renderOrder = -9; dome.frustumCulled = false; far.add(dome);
+  for (const m of [e.children[0], q]) { m.geometry.dispose(); m.material.dispose(); }
+  pm.dispose();
+  // 진짜 하늘 사진(Poly Haven, CC0)이 있으면 받아서 하늘과 주변 빛을 바꾼다. 사진 속 해가 빛의 방향에 오도록 돌린다
+  let dead = false, photo = null, penv = null;
+  if (K.photo) new THREE.TextureLoader().load(`sky/${K.photo}.webp?v=1`, t => {
+    if (dead) { t.dispose(); return; } photo = t; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+    const off = (PHOTO_U[K.photo] ?? 0.6) - Math.atan2(sun.x, -sun.z) / 6.2831853, old = dome.material;
+    dome.material = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { map: { value: t }, off: { value: off } }, vertexShader: V, fragmentShader: (S.aurora ? NOISE : '') + 'varying vec3 p;uniform sampler2D map;uniform float off;void main(){vec3 d=normalize(p);float a=atan(d.x,-d.z)/6.2831853;vec2 uv=vec2(fract(a+off),.5+asin(clamp(d.y,-1.,1.))/3.1415927);vec3 c=texture2D(map,uv).rgb;' + (S.aurora ? `c=pow(c,vec3(2.2));for(int i=0;i<3;i++){float fi=float(i),az=atan(d.x,-d.z)+fi*.35,wv=.3+fi*.13+.1*sin(az*2.3+fi*2.)+.05*sin(az*6.1+fi);float e=d.y-wv,r=smoothstep(0.,.02,e)*exp(-max(e,0.)*(5.5+fi))*(.45+.75*n(vec3(az*13.,fi*5.,1.)))*(.5+.6*n(vec3(az*2.,fi*3.,4.)));c+=mix(vec3(.08,.95,.48),vec3(.5,.16,.85),smoothstep(.0,.34,e))*r*.75*${num(S.aurora)};}c=pow(c,vec3(1./2.2));` : '') + 'gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' }); old.dispose();
+    const g = new THREE.PMREMGenerator(renderer); t.mapping = THREE.EquirectangularReflectionMapping; penv = g.fromEquirectangular(t); g.dispose(); scene.environment = penv.texture; scene.environmentRotation.set(0, 2 * Math.PI * (off - 0.25), 0);
+  });
+  return { sun, night, dome, dispose() {
+    dead = true; far.remove(dome); dome.geometry.dispose(); dome.material.dispose(); rt.dispose(); env.dispose(); photo?.dispose(); penv?.dispose();
+  } };
 }
 export function lightUp(scene, K, far) { scene.fog = new THREE.Fog(K.haze, K.fog[0], Math.min(K.fog[1], far)); scene.add(new THREE.HemisphereLight(...K.hemi)); }
 
