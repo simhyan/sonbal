@@ -1,13 +1,13 @@
-import { LEAD_IN, chart } from './song.js?v=109';
-import * as mine from './mymusic.js?v=109';
-import { makeTennis, Z, WIDE } from './tennis.js?v=109';
-import { makeLuge, HW } from './luge.js?v=109';
-import { makeGlide } from './glide.js?v=109';
-import { makeRideSound } from './ridesound.js?v=109';
-import { makeSkate, HW as BW } from './skate.js?v=109';
-import { makeSwing } from './swing.js?v=109';
-import { loadPose, openCamera, track, setCount } from './pose.js?v=109';
-import { MORE } from './maps/list.js?v=109';
+import { LEAD_IN, chart } from './song.js?v=110';
+import * as mine from './mymusic.js?v=110';
+import { makeTennis, Z, WIDE } from './tennis.js?v=110';
+import { makeLuge, HW } from './luge.js?v=110';
+import { makeGlide } from './glide.js?v=110';
+import { makeRideSound } from './ridesound.js?v=110';
+import { makeSkate, HW as BW } from './skate.js?v=110';
+import { makeSwing } from './swing.js?v=110';
+import { loadPose, openCamera, track, setCount } from './pose.js?v=110';
+import { MORE } from './maps/list.js?v=110';
 
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), video = $('cam');
 const Q = new URLSearchParams(location.search), SIM = Q.has('sim') ? +Q.get('sim') || 0 : null; // ?sim=0.2 : 카메라 없이 가짜 몸으로 시험
@@ -241,13 +241,15 @@ function thud(f, v, len, noise) { // 공 치는 소리
   if (!noise) return; const b = ac.createBuffer(1, ac.sampleRate * 0.05, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / d.length * 6) * noise; const s = ac.createBufferSource(); s.buffer = b; s.connect(gain); s.start(t);
 }
 let court = null, courtWait = null; const C3 = $('gl'); // 입체 화면. 처음 테니스를 고를 때 받아 온다
-const loadCourt = () => courtWait ||= import('./court3d.js?v=109').then(k => k.makeCourt(C3, { Z, WIDE })).then(c => { court = c; }).catch(e => { console.error('입체 화면 안 됨', e); courtWait = null; });
+const loadCourt = () => courtWait ||= import('./court3d.js?v=110').then(k => k.makeCourt(C3, { Z, WIDE })).then(c => { court = c; }).catch(e => { console.error('입체 화면 안 됨', e); courtWait = null; });
 // 탈것 놀이 네 가지의 입체 화면. 맵마다 빛과 땅이 달라서, 맵을 바꾸면 화면을 새로 만든다
 const MAPS = { // 놀이마다 고를 수 있는 맵: [이름표, 이름, 파일]. 파일이 없으면 처음부터 있던 맵
   luge: [['sky', '하늘길'], ['forest', '숲길']], skate: [['sea', '산길']], glide: [['alps', '알프스']], swing: [['dusk', '노을 도시']],
 };
 for (const [play, id, name, file] of MORE) MAPS[play].push([id, name, file]);
-const mapOf = p => MAPS[p]?.find(q => q[0] === mode.maps[p]) || MAPS[p]?.[0], PLAYS = { luge: ['gl2', './luge3d.js?v=109', (k, c, K) => k.makeRide(c, { HW, K })], glide: ['gl3', './glide3d.js?v=109', (k, c, K) => k.makeSky(c, K)], skate: ['gl4', './luge3d.js?v=109', (k, c, K) => k.makeRide(c, { HW: BW, board: true, K })], swing: ['gl5', './swing3d.js?v=109', (k, c, K) => k.makeTown(c, K)] };
+const RND = { pick: {}, used: {} }, reroll = p => { const l = MAPS[p]; let q; do q = l[Math.random() * l.length | 0][0]; while (l.length > 1 && q === RND.pick[p]); RND.pick[p] = q; RND.used[p] = false; };
+const roll = p => { if (mode.maps[p] !== 'rand') return; if (!RND.pick[p] || RND.used[p]) reroll(p); RND.used[p] = true; }; // 랜덤이면 판마다 다른 맵
+const mapOf = p => { if (mode.maps[p] === 'rand' && !RND.pick[p]) reroll(p); const k = mode.maps[p] === 'rand' ? RND.pick[p] : mode.maps[p]; return MAPS[p]?.find(q => q[0] === k) || MAPS[p]?.[0]; }, PLAYS = { luge: ['gl2', './luge3d.js?v=110', (k, c, K) => k.makeRide(c, { HW, K })], glide: ['gl3', './glide3d.js?v=110', (k, c, K) => k.makeSky(c, K)], skate: ['gl4', './luge3d.js?v=110', (k, c, K) => k.makeRide(c, { HW: BW, board: true, K })], swing: ['gl5', './swing3d.js?v=110', (k, c, K) => k.makeTown(c, K)] };
 const V3D = { luge: {}, glide: {}, skate: {}, swing: {} }, nowRide = () => swing ? 'swing' : glide ? 'glide' : board ? 'skate' : 'luge';
 function loadMap(p) {
   const o = V3D[p], [el, src, make] = PLAYS[p], q = mapOf(p), id = q[2] ? q[0] : 'base'; if (o.id === id && o.wait) return o.wait;
@@ -255,7 +257,7 @@ function loadMap(p) {
   return o.wait = (async () => {
     await dead; let c = $(el); if (o.used) { const e = c.cloneNode(false); (old || o.last)?.renderer.forceContextLoss(); (old || o.last)?.renderer.dispose(); o.last = null; e.hidden = true; c.replaceWith(e); c = e; } if (n !== o.n) return; o.used = true;
     c.addEventListener('webglcontextlost', () => { if ($(el) !== c || o.n !== n) return; o.view = o.wait = null; o.id = ''; if (luge && nowRide() === p && state === 'play') { stopBuf(); go('song'); } });
-    const [k, mod] = await Promise.all([import(src), q[2] ? import(`./maps/${q[2]}.js?v=109`) : null]), v = await make(k, c, mod ? mod.MAPS[q[0]] : null); if (n === o.n) o.view = v; else o.last = v;
+    const [k, mod] = await Promise.all([import(src), q[2] ? import(`./maps/${q[2]}.js?v=110`) : null]), v = await make(k, c, mod ? mod.MAPS[q[0]] : null); if (n === o.n) o.view = v; else o.last = v;
   })().catch(e => { console.error('입체 화면 안 됨', p, e); if (n === o.n) o.wait = null; });
 }
 const view3 = () => V3D[nowRide()].view;
@@ -323,7 +325,7 @@ async function startSong() {
       const by = new Map(), gap = { easy: 1.2, normal: 0.85, hard: 0.6 }[level]; let last = -9; for (const n of notes) by.set(n.t, (by.get(n.t) || []).concat(n.lane));
       notes = [...by].filter(([t]) => t - last > gap - 0.03 && (last = t)).map(([t, lanes]) => ({ t, lane: lanes[0], lanes, pair: null }));
     }
-    each(() => { P.bones = null; P.inside.forEach(i => { i.in = false; }); P.notes = notes.map(n => ({ ...n, done: null, best: null })); P.play = { score: 0, combo: 0, max: 0, n: { perfect: 0, good: 0, ok: 0, miss: 0 }, errs: [], got: [0, 0, 0, 0] }; P.touch = null; P.inside.forEach(i => { i.s = i.out = -9; }); }); if (tennis) { loading = swing ? '도시를 준비하고 있어요' : glide ? '하늘을 준비하고 있어요' : board ? '산길을 준비하고 있어요' : luge ? '내리막길을 준비하고 있어요' : '코트를 준비하고 있어요'; await Promise.race([loadDeep(swing ? 'swing' : glide ? 'glide' : board ? 'skate' : luge ? 'luge' : 'tennis'), new Promise(r => setTimeout(r, luge ? 40000 : 20000))]); if (state !== 'wait') return; if (luge && !view3()) { loading = '화면을 준비하지 못했어요'; setTimeout(() => { if (state === 'wait') go('song'); }, 2200); return; } swing ? SW.start(PS.length, level) : glide ? GG.start(PS.length, level) : board ? SK.start(PS.length, level) : luge ? LG.start(PS.length, level, undefined, (mapOf('luge')[0] === 'sky' ? 'sky' : 'forest')) : TN.start(PS.length, level, foot); if (luge) { each(() => { P.grip = null; P.held = 0; P.mir = null; }); go('grip'); rideGo(); if (!await new Promise(r => { gripped = r; })) return; } } go('play'); playBuf(buf, false, song, endAt < song.len ? endAt : 0); if (tennis) src.loop = true; // 시합이 노래보다 길어지면 노래를 이어서
+    each(() => { P.bones = null; P.inside.forEach(i => { i.in = false; }); P.notes = notes.map(n => ({ ...n, done: null, best: null })); P.play = { score: 0, combo: 0, max: 0, n: { perfect: 0, good: 0, ok: 0, miss: 0 }, errs: [], got: [0, 0, 0, 0] }; P.touch = null; P.inside.forEach(i => { i.s = i.out = -9; }); }); if (tennis) { loading = swing ? '도시를 준비하고 있어요' : glide ? '하늘을 준비하고 있어요' : board ? '산길을 준비하고 있어요' : luge ? '내리막길을 준비하고 있어요' : '코트를 준비하고 있어요'; roll(swing ? 'swing' : glide ? 'glide' : board ? 'skate' : luge ? 'luge' : ''); await Promise.race([loadDeep(swing ? 'swing' : glide ? 'glide' : board ? 'skate' : luge ? 'luge' : 'tennis'), new Promise(r => setTimeout(r, luge ? 40000 : 20000))]); if (state !== 'wait') return; if (luge && !view3()) { loading = '화면을 준비하지 못했어요'; setTimeout(() => { if (state === 'wait') go('song'); }, 2200); return; } swing ? SW.start(PS.length, level) : glide ? GG.start(PS.length, level) : board ? SK.start(PS.length, level) : luge ? LG.start(PS.length, level, undefined, (mapOf('luge')[0] === 'sky' ? 'sky' : 'forest')) : TN.start(PS.length, level, foot); if (luge) { each(() => { P.grip = null; P.held = 0; P.mir = null; }); go('grip'); rideGo(); if (!await new Promise(r => { gripped = r; })) return; } } go('play'); playBuf(buf, false, song, endAt < song.len ? endAt : 0); if (tennis) src.loop = true; // 시합이 노래보다 길어지면 노래를 이어서
   } catch (e) { console.error(e); loading = '노래를 가져오지 못했어요'; setTimeout(() => { if (state === 'wait') go('song'); }, 2200); }
 }
 const WORD = { perfect: ['최고!', 1000], good: ['좋아!', 700], ok: ['아슬아슬!', 400] };
@@ -673,7 +675,7 @@ function drawList() {
   }));
   const rides = ['luge', 'glide', 'skate', 'swing'].includes(mode.play); if (rides && openSongs) folder(false); $('folder').hidden = rides; $('rand').lastChild.textContent = rides ? '시작하기' : '랜덤으로 계속'; $('rand').classList.toggle('one', rides);
   $('rand').disabled = busy || !rides && !all().length; $('folder').disabled = $('shut').disabled = busy;
-  const maps = MAPS[mode.play]; $('map').hidden = !maps; if (maps) $('maps').replaceChildren(...maps.map(([id, name]) => { const b = document.createElement('button'); b.textContent = name; b.disabled = busy; b.setAttribute('aria-pressed', mapOf(mode.play)[0] === id); b.addEventListener('click', () => { mode.maps[mode.play] = id; store.set(mode.play === 'luge' ? 'map' : 'map-' + mode.play, id); drawList(); loadDeep(mode.play); }); return b; })); $('pose').hidden = ['foot', 'luge', 'glide', 'skate', 'swing'].includes(mode.play); // 족구는 서서만, 썰매차는 윗몸만 보이면 된다
+  const maps = MAPS[mode.play]; $('map').hidden = !maps; if (maps) $('maps').replaceChildren(...[['rand', '랜덤']].concat(maps).map(([id, name]) => { const b = document.createElement('button'), r = mode.maps[mode.play] === 'rand'; b.textContent = name; b.disabled = busy; b.setAttribute('aria-pressed', id === 'rand' ? r : !r && mapOf(mode.play)[0] === id); b.addEventListener('click', () => { if (id === 'rand') { reroll(mode.play); RND.used[mode.play] = false; } mode.maps[mode.play] = id; store.set(mode.play === 'luge' ? 'map' : 'map-' + mode.play, id); drawList(); loadDeep(mode.play); }); return b; })); $('pose').hidden = ['foot', 'luge', 'glide', 'skate', 'swing'].includes(mode.play); // 족구는 서서만, 썰매차는 윗몸만 보이면 된다
   for (const b of document.querySelectorAll('[data-k]')) { b.setAttribute('aria-pressed', mode[b.dataset.k] === b.dataset.v); b.disabled = busy; }
 }
 for (const b of document.querySelectorAll('[data-k]')) b.addEventListener('click', () => { mode[b.dataset.k] = b.dataset.v; store.set({ body: 'mode', level: 'level', n: 'players', play: 'play', cam: 'cam', zoom: 'zoom' }[b.dataset.k], b.dataset.v); drawList(); loadDeep(mode.play); if (['cam', 'zoom'].includes(b.dataset.k)) tryCamera(); });
