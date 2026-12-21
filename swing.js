@@ -5,7 +5,8 @@ const SPEED = { easy: 22, normal: 25, hard: 28 }, GRAV = { easy: 9, normal: 10.5
 export const SECS = 75, LEN = 3600, BLOCK = 72;
 const herm = (a, b, va, vb, T, u) => { const u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * T * va + (3 * u2 - 2 * u3) * b + (u3 - u2) * T * vb; };
 // 표시의 자리: 어깨 가운데에서 어깨너비의 몇 배인지(x 오른쪽, y 아래쪽)
-const spot = (side, el) => ({ x: side * (0.45 + 1.75 * Math.cos(el)), y: -1.55 * Math.sin(el) - 0.05 }); // 옆으로 팔을 쭉 펴야 닿는 곳
+const spot = (side, el, r = 1.75) => ({ x: side * (0.45 + r * Math.cos(el)), y: -r * 0.89 * Math.sin(el) - 0.05 }); // 팔을 쭉 펴야 닿는 곳. el이 0보다 작으면 아래쪽
+const ONE = [[1.15], [0.6], [0.2], [-0.4, 1.95], [-0.8, 2.1]], TWO = [[[-1, 0.95], [1, 0.95]], [[-1, -0.75, 2.05], [1, -0.75, 2.05]], [[-1, 0.95], [1, -0.75, 2.05]], [[-1, 0.2], [1, 0.2]], [[-1, -0.75, 2.05], [1, 0.95]]]; // 위, 옆, 아래로 고루
 
 export function makeCity(seed) {
   let r = seed; const R = () => (r = (r * 16807) % 2147483647) / 2147483647, N = LEN + 700, k = new Float32Array(N), x = new Float32Array(N), z = new Float32Array(N), h = new Float32Array(N); let i = 120, hd = 0;
@@ -31,18 +32,28 @@ export function makeSwing({ g, pill, text, size, sound, view, hand }) { // view(
     a.old = a.at.map(q => ({ ...q }));
   }
   function push(a, k) {
-    if (a.mode === 'stand' || a.mode === 'land' || a.done) return; a.pep = Math.min(1, a.pep + 0.1); a.reach++; a.burst = m.now; a.side = k;
+    if (a.mode === 'stand' || a.mode === 'land' || a.mode === 'climb' || a.done) return; a.pep = Math.min(1, a.pep + 0.1); a.reach++; a.burst = m.now; a.side = k;
     if (a.mode === 'swing') a.gift = Math.min(8, a.gift + 1); else { a.v = Math.min(m.base * 2.1, a.v + 1.6); a.vy = Math.min(24, a.vy + 2.1 * clamp((72 - a.y) / 20, 0, 1)); }
     if (a.reach % 4 === 0 && m.now - a.spinAt > 2.2) { a.gift += a.mode === 'swing' ? 1 : 0; whirl(a, a.reach / 4 % 3 + 1); } // 네 번 뻗을 때마다 재주 하나
   }
   const TRICK = ['', '빙글빙글!', '공중제비!', '회오리!'];
   function whirl(a, kind) { if (a.mode === 'swing') { a.queue = kind; return; } a.spin = kind; a.spinAt = m.now; a.spinT = 0.8 + a.pep * 0.5; a.flash = TRICK[kind]; a.caught = m.now; sound('whirl', a.pep * 5); }
   const inside = (h, q) => Math.hypot(h.x - q.x, h.y - q.y) < m.near || (Math.hypot(h.x, h.y) > 1.45 && Math.hypot(q.x, q.y) > 0.5 && (h.x * q.x + h.y * q.y) / Math.hypot(h.x, h.y) / Math.hypot(q.x, q.y) > 0.9); // 표시에 닿거나, 그쪽으로 팔을 뻗었으면 된다
-  function newMark(a) { // 왼쪽과 오른쪽을 번갈아. 여섯 번째마다 두 손
-    a.n++; const both = a.n % 6 === 0, side = -a.last, els = [0.05, 0.35, 0.7], el = els[(a.n * 7 + m.seed) % 3]; a.mark = { both, side, t: m.now, q: both ? [spot(-1, 0.2), spot(1, 0.2)] : [spot(side, el)] };
+  function newMark(a) { // 왼쪽과 오른쪽을 번갈아, 위·옆·아래로 돌아가며. 네 번째마다 두 손
+    if (a.mode === 'climb') { const side = -a.last; a.mark = { side, climb: true, t: m.now, q: [{ x: side * 0.85, y: -1.65 }] }; return; } // 벽에서는 두 손을 번갈아 머리 위로
+    a.n++; const ahead = a.s + a.v * 0.9 + 6; if (a.mode === 'fly' && a.n % 7 === 3 && m.track.zone(ahead) === 'city' && m.now - m.t < SECS - 16) { const side = -a.last; a.mark = { side, wall: true, t: m.now, q: [spot(side, 0.15)] }; return; } // 가끔 벽으로
+    const both = a.n % 4 === 0, side = -a.last, e = ONE[(a.n * 3 + m.seed) % 5], b = TWO[(a.n / 4 + m.seed) % 5 | 0]; a.mark = { both, side, t: m.now, q: both ? b.map(([sd, el, r]) => spot(sd, el, r)) : [spot(side, e[0], e[1])] };
+  }
+  const CLIMB = 6;
+  function climb(a) { // 벽에서 손을 하나 잡을 때마다 한 칸 오른다
+    const k = a.mark; a.last = k.side; a.mark = null; a.got++; a.caught = m.now;
+    if (k.wall) { a.mode = 'climb'; a.cl = { n: 0, side: k.side, y1: Math.max(a.y, 8), t0: m.now }; a.v = 0; a.vy = 0; a.combo++; a.flash = '벽을 타고 올라요!'; sound('catch', Math.min(a.combo, 8)); return; }
+    a.cl.n++; a.cl.y1 += 4.2; a.cl.t0 = m.now; a.flash = a.cl.n < CLIMB ? `${CLIMB - a.cl.n}칸 남았어요!` : ''; sound('catch', Math.min(a.cl.n + 2, 8));
+    if (a.cl.n >= CLIMB) { a.mode = 'fly'; a.v = m.base * 1.55; a.vy = 19; a.air = 0; a.d = a.cl.side * 11.5; a.flip = m.now; a.burst = m.now; a.combo++; a.best = Math.max(a.best, a.combo); a.flash = '벽 점프!'; sound('both', 6); a.cl = null; }
   }
   function attach(a) {
-    const k = a.mark, quick = m.now - k.t < 1, c = Math.min(++a.combo, 7), T = k.both ? 1.55 : 1.3, vs1 = m.base + c * 1.3 + (quick ? 2 : 0) + (k.both ? 9 : 0), y1 = k.both ? 36 : 20 + c * 1.6, vy1 = k.both ? 21 : 12 + c * 0.6 + (quick ? 1 : 0), run = T * (a.v + vs1) / 2 * 1.04, top = Math.max(a.y, y1) + 11;
+    if (a.mark.wall || a.mark.climb) return climb(a);
+    const k = a.mark, quick = m.now - k.t < 1, c = Math.min(++a.combo, 7), T = k.both ? 1.35 : 1.05, vs1 = m.base + c * 1.3 + (quick ? 2 : 0) + (k.both ? 9 : 0), y1 = k.both ? 36 : 20 + c * 1.6, vy1 = k.both ? 21 : 12 + c * 0.6 + (quick ? 1 : 0), run = T * (a.v + vs1) / 2 * 1.04, top = Math.max(a.y, y1) + 11;
     const wall = m.track.zone(a.s + run * 0.56) === 'city', hook = o => ({ s: a.s + run * 0.56, d: wall ? o * 12.6 : a.home + o * 6.5, y: top }); a.sw = { t: 0, T, s0: a.s, y0: a.y, d0: a.d, v0: a.v, vy0: a.vy, s1: a.s + run, y1, vs1, vy1, dip: Math.max(4, (a.y + y1) / 2 - T / 8 * (vy1 - a.vy) - (k.both ? 6 : 8)), side: k.both ? 0 : k.side, both: k.both, hooks: k.both ? [hook(-1), hook(1)] : [hook(k.side)] };
     a.mode = 'swing'; a.got++; a.best = Math.max(a.best, a.combo); a.caught = m.now; a.flash = k.both ? '두 손! 슈우웅!' : quick ? '번개처럼!' : ''; if (!k.both) a.last = k.side; a.mark = null; sound(k.both ? 'both' : 'catch', Math.min(a.combo, 8));
   }
@@ -52,6 +63,9 @@ export function makeSwing({ g, pill, text, size, sound, view, hand }) { // view(
     if (a.mode === 'swing') {
       const w = a.sw; w.t += dt; const u = Math.min(1, w.t / w.T), b = Math.sin(Math.PI * u); a.s = herm(w.s0, w.s1, w.v0, w.vs1, w.T, u); a.y = herm(w.y0, w.y1, w.vy0, w.vy1, w.T, u) - w.dip * b * b; a.d = mix(w.d0, a.home, u) - w.side * 2.4 * b * b; a.y = Math.max(a.y, 2.6);
       a.v = (a.s - o.s) / dt; a.vy = (a.y - o.y) / dt; a.steer += (w.side * (0.35 + 0.65 * b) - a.steer) * (1 - Math.exp(-dt * 6)); if (u >= 1) { a.v = Math.min(m.base * 2.1, w.vs1 + a.gift * 1.1); a.vy = Math.min(26, w.vy1 + (a.gift * 1.1 + a.pep * 3) * clamp((80 - a.y) / 30, 0.2, 1)); a.gift = 0; a.burst = m.now; a.mode = 'fly'; a.air = 0; a.flip = w.both ? m.now : a.combo % 3 === 0 ? m.now : a.flip; const q = a.queue; a.queue = 0; sound('fling', Math.min(a.combo, 4) + a.pep * 4 + (w.both ? 3 : 0)); a.sw = null; if (q) whirl(a, q); else if (w.both) whirl(a, 3); }
+    } else if (a.mode === 'climb') { // 벽에 붙어 있다: 손을 번갈아 뻗으면 올라가고, 가만히 있으면 천천히 미끄러진다
+      const c = a.cl; if (m.now - c.t0 > 2.2) c.y1 = Math.max(4, c.y1 - dt * 1.2); a.y += (c.y1 - a.y) * (1 - Math.exp(-dt * 7)); a.d += (c.side * 12.2 - a.d) * (1 - Math.exp(-dt * 8)); a.v = 0; a.vy = (a.y - o.y) / dt; a.steer *= Math.exp(-dt * 3);
+      if (t > SECS) { a.mark = null; a.cl = null; const T = Math.max(1.8, a.y / 13); a.mode = 'land'; a.land = { t: 0, T, s0: a.s, y0: a.y, d0: a.d, v0: 4, vy0: 2, s1: a.s + 8 }; return; } if (!a.mark && m.now - c.t0 > 0.25) newMark(a);
     } else if (a.mode === 'ground') { // 손을 안 뻗어 땅에 내려왔다: 길을 달리며 다시 손을 뻗기를 기다린다
       a.air += dt; a.y = 0; a.vy = 0; a.v += (m.base * 0.32 - a.v) * (1 - Math.exp(-dt * 1.5)); a.s += a.v * dt; a.d += (a.home - a.d) * (1 - Math.exp(-dt * 2)); a.steer *= Math.exp(-dt * 3);
       if (t > SECS) { a.mark = null; a.done = t; a.v = 0; sound('goal'); return; } if (!a.mark && a.air > 0.6) newMark(a);
@@ -63,7 +77,7 @@ export function makeSwing({ g, pill, text, size, sound, view, hand }) { // view(
       if (!a.mark && a.air > 0.15) newMark(a); // 놓자마자 다음 표시
     }
     for (const k of [0, 1]) if (!a.armed[k] && (!a.from?.[k] || Math.hypot(a.at[k].x - a.from[k].x, a.at[k].y - a.from[k].y) > 0.7)) a.armed[k] = true; // 손을 한 번 뗐다가 다시 뻗어야 한다
-    if (!a.mark || a.mode !== 'fly' && a.mode !== 'ground') return; const K = a.mark, fresh = k => m.now - a.hands[k] < 0.6;
+    if (!a.mark || a.mode !== 'fly' && a.mode !== 'ground' && a.mode !== 'climb') return; const K = a.mark, fresh = k => m.now - a.hands[k] < 0.6;
     if (K.both) { for (const k of [0, 1]) if (fresh(k) && inside(a.at[k], K.q[k])) a.inAt[k] = m.now; if (m.now - a.inAt[0] < 0.45 && m.now - a.inAt[1] < 0.45) grab(a, [0, 1]); }
     else for (const k of [0, 1]) if (fresh(k) && a.armed[k] && inside(a.at[k], K.q[0])) { grab(a, [k]); break; }
   }
@@ -80,7 +94,7 @@ export function makeSwing({ g, pill, text, size, sound, view, hand }) { // view(
     if (a.mark && !a.done) for (const [j, q] of a.mark.q.entries()) ring(q, a.mark.both, a.mark.both && s - a.inAt[j] < 0.45);
     if (!a.done) for (const k of [0, 1]) { const q = a.at[k], hx = X(q), hy = Y(q), r = H * 0.044, c = on(k) ? '#ff5a1f' : '#8e949c'; g.globalAlpha = on(k) ? 1 : 0.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx + (k ? 1 : -1) * 0.4 * U * H * sc, oy); g.lineTo(hx, hy); g.lineWidth = H * 0.012; g.strokeStyle = 'rgba(255,255,255,.55)'; g.stroke(); g.beginPath(); g.arc(hx, hy, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = H * 0.008; g.strokeStyle = '#fff'; g.stroke(); hand(hx, hy, r * 1.7, k === 0); g.globalAlpha = 1; } // 카메라 속 내 손이 있는 자리
     const say = (q, size, c = '#fff', yy = 0.21) => text(q, cx, H * yy, H * size, c, 'center', w * 0.92);
-    if (a.done) { say(`${far}m 날았어요!`, 0.13, '#ffd60a', 0.25); return; } if (t > -6 && s - a.seen > 1.2) say('두 손을 보여 주세요!', 0.085); else if (t < 0) say('별 표시로 손을 쭉 뻗어요!', 0.075); else if (a.mark?.both) say('두 손 모두!', 0.1, '#ffd60a', 0.19); else if (s - a.caught < 0.8 && (a.flash || a.combo > 1)) say(a.flash || `${a.combo}번 연속!`, 0.1, a.flash ? '#ffd60a' : '#fff'); else if (a.mode === 'ground') say('손을 쭉 뻗어 다시 날아요!', 0.085, '#ffd60a'); else if (a.mode === 'fly' && a.vy < -7 && a.y < 16) say('손을 뻗어요! 떨어져요!', 0.085, '#ff8a5c'); else if (a.mode === 'land') say('착지!', 0.1);
+    if (a.done) { say(`${far}m 날았어요!`, 0.13, '#ffd60a', 0.25); return; } if (t > -6 && s - a.seen > 1.2) say('두 손을 보여 주세요!', 0.085); else if (t < 0) say('별 표시로 손을 쭉 뻗어요!', 0.075); else if (a.mark?.both) say('두 손 모두!', 0.1, '#ffd60a', 0.19); else if (s - a.caught < 0.8 && (a.flash || a.combo > 1)) say(a.flash || `${a.combo}번 연속!`, 0.1, a.flash ? '#ffd60a' : '#fff', a.mode === 'climb' ? 0.8 : 0.21); else if (a.mode === 'climb') say('손을 번갈아 위로 쭉!', 0.085, '#ffd60a', 0.8); else if (a.mark?.wall) say('벽으로 손을 뻗어요!', 0.085, '#ffd60a'); else if (a.mode === 'ground') say('손을 쭉 뻗어 다시 날아요!', 0.085, '#ffd60a'); else if (a.mode === 'fly' && a.vy < -7 && a.y < 16) say('손을 뻗어요! 떨어져요!', 0.085, '#ff8a5c'); else if (a.mode === 'land') say('착지!', 0.1);
   }
   return { start, pose, update, draw, get m() { return m; }, get over() { return !!m?.over; },
     scene(s, W, H, real) { const c = m && view?.(); if (c) c.render(m, s, W, H, real); return !!c; },

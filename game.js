@@ -1,13 +1,13 @@
-import { LEAD_IN, chart } from './song.js?v=110';
-import * as mine from './mymusic.js?v=110';
-import { makeTennis, Z, WIDE } from './tennis.js?v=110';
-import { makeLuge, HW } from './luge.js?v=110';
-import { makeGlide } from './glide.js?v=110';
-import { makeRideSound } from './ridesound.js?v=110';
-import { makeSkate, HW as BW } from './skate.js?v=110';
-import { makeSwing } from './swing.js?v=110';
-import { loadPose, openCamera, track, setCount } from './pose.js?v=110';
-import { MORE } from './maps/list.js?v=110';
+import { LEAD_IN, chart } from './song.js?v=112';
+import * as mine from './mymusic.js?v=112';
+import { makeTennis, Z, WIDE } from './tennis.js?v=112';
+import { makeLuge, HW } from './luge.js?v=112';
+import { makeGlide } from './glide.js?v=112';
+import { makeRideSound } from './ridesound.js?v=112';
+import { makeSkate, HW as BW } from './skate.js?v=112';
+import { makeSwing } from './swing.js?v=112';
+import { loadPose, openCamera, track, setCount } from './pose.js?v=112';
+import { MORE } from './maps/list.js?v=112';
 
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), video = $('cam');
 const Q = new URLSearchParams(location.search), SIM = Q.has('sim') ? +Q.get('sim') || 0 : null; // ?sim=0.2 : 카메라 없이 가짜 몸으로 시험
@@ -241,7 +241,7 @@ function thud(f, v, len, noise) { // 공 치는 소리
   if (!noise) return; const b = ac.createBuffer(1, ac.sampleRate * 0.05, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / d.length * 6) * noise; const s = ac.createBufferSource(); s.buffer = b; s.connect(gain); s.start(t);
 }
 let court = null, courtWait = null; const C3 = $('gl'); // 입체 화면. 처음 테니스를 고를 때 받아 온다
-const loadCourt = () => courtWait ||= import('./court3d.js?v=110').then(k => k.makeCourt(C3, { Z, WIDE })).then(c => { court = c; }).catch(e => { console.error('입체 화면 안 됨', e); courtWait = null; });
+const loadCourt = () => courtWait ||= import('./court3d.js?v=112').then(k => k.makeCourt(C3, { Z, WIDE })).then(c => { court = c; }).catch(e => { console.error('입체 화면 안 됨', e); courtWait = null; });
 // 탈것 놀이 네 가지의 입체 화면. 맵마다 빛과 땅이 달라서, 맵을 바꾸면 화면을 새로 만든다
 const MAPS = { // 놀이마다 고를 수 있는 맵: [이름표, 이름, 파일]. 파일이 없으면 처음부터 있던 맵
   luge: [['sky', '하늘길'], ['forest', '숲길']], skate: [['sea', '산길']], glide: [['alps', '알프스']], swing: [['dusk', '노을 도시']],
@@ -249,7 +249,7 @@ const MAPS = { // 놀이마다 고를 수 있는 맵: [이름표, 이름, 파일
 for (const [play, id, name, file] of MORE) MAPS[play].push([id, name, file]);
 const RND = { pick: {}, used: {} }, reroll = p => { const l = MAPS[p]; let q; do q = l[Math.random() * l.length | 0][0]; while (l.length > 1 && q === RND.pick[p]); RND.pick[p] = q; RND.used[p] = false; };
 const roll = p => { if (mode.maps[p] !== 'rand') return; if (!RND.pick[p] || RND.used[p]) reroll(p); RND.used[p] = true; }; // 랜덤이면 판마다 다른 맵
-const mapOf = p => { if (mode.maps[p] === 'rand' && !RND.pick[p]) reroll(p); const k = mode.maps[p] === 'rand' ? RND.pick[p] : mode.maps[p]; return MAPS[p]?.find(q => q[0] === k) || MAPS[p]?.[0]; }, PLAYS = { luge: ['gl2', './luge3d.js?v=110', (k, c, K) => k.makeRide(c, { HW, K })], glide: ['gl3', './glide3d.js?v=110', (k, c, K) => k.makeSky(c, K)], skate: ['gl4', './luge3d.js?v=110', (k, c, K) => k.makeRide(c, { HW: BW, board: true, K })], swing: ['gl5', './swing3d.js?v=110', (k, c, K) => k.makeTown(c, K)] };
+const mapOf = p => { if (mode.maps[p] === 'rand' && !RND.pick[p]) reroll(p); const k = mode.maps[p] === 'rand' ? RND.pick[p] : mode.maps[p]; return MAPS[p]?.find(q => q[0] === k) || MAPS[p]?.[0]; }, PLAYS = { luge: ['gl2', './luge3d.js?v=112', (k, c, K) => k.makeRide(c, { HW, K })], glide: ['gl3', './glide3d.js?v=112', (k, c, K) => k.makeSky(c, K)], skate: ['gl4', './luge3d.js?v=112', (k, c, K) => k.makeRide(c, { HW: BW, board: true, K })], swing: ['gl5', './swing3d.js?v=112', (k, c, K) => k.makeTown(c, K)] };
 const V3D = { luge: {}, glide: {}, skate: {}, swing: {} }, nowRide = () => swing ? 'swing' : glide ? 'glide' : board ? 'skate' : 'luge';
 function loadMap(p) {
   const o = V3D[p], [el, src, make] = PLAYS[p], q = mapOf(p), id = q[2] ? q[0] : 'base'; if (o.id === id && o.wait) return o.wait;
@@ -257,7 +257,7 @@ function loadMap(p) {
   return o.wait = (async () => {
     await dead; let c = $(el); if (o.used) { const e = c.cloneNode(false); (old || o.last)?.renderer.forceContextLoss(); (old || o.last)?.renderer.dispose(); o.last = null; e.hidden = true; c.replaceWith(e); c = e; } if (n !== o.n) return; o.used = true;
     c.addEventListener('webglcontextlost', () => { if ($(el) !== c || o.n !== n) return; o.view = o.wait = null; o.id = ''; if (luge && nowRide() === p && state === 'play') { stopBuf(); go('song'); } });
-    const [k, mod] = await Promise.all([import(src), q[2] ? import(`./maps/${q[2]}.js?v=110`) : null]), v = await make(k, c, mod ? mod.MAPS[q[0]] : null); if (n === o.n) o.view = v; else o.last = v;
+    const [k, mod] = await Promise.all([import(src), q[2] ? import(`./maps/${q[2]}.js?v=112`) : null]), v = await make(k, c, mod ? mod.MAPS[q[0]] : null); if (n === o.n) o.view = v; else o.last = v;
   })().catch(e => { console.error('입체 화면 안 됨', p, e); if (n === o.n) o.wait = null; });
 }
 const view3 = () => V3D[nowRide()].view;
@@ -283,6 +283,7 @@ const LG = makeLuge({ view: () => V3D.luge.view, g, pill, text, size: i => ({ H,
 const GG = makeGlide({ view: () => V3D.glide.view, g, pill, text, size: i => ({ H, w: PS[i].w, cx: PS[i].cx, x0: PS[i].x0 }), sound: rideHit });
 const SK = makeSkate({ view: () => V3D.skate.view, g, pill, text, size: i => ({ H, w: PS[i].w, cx: PS[i].cx, x0: PS[i].x0 }), sound: rideHit });
 const SW = makeSwing({ view: () => V3D.swing.view, g, pill, text, hand: (x, y, s, left) => icon(false, x, y, s, left, '#fff'), size: i => ({ H, w: PS[i].w, cx: PS[i].cx, x0: PS[i].x0 }), sound: rideHit });
+if (SIM !== null) window.SWd = SW; // 시험할 때만: 줄타기 상태 보기
 const RG = () => swing ? SW : glide ? GG : board ? SK : LG, DEEP = () => luge ? RG() : TN; // 지금 하는 시합
 
 // ── 진행 ──
