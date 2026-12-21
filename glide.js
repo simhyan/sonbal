@@ -28,16 +28,18 @@ export function makeValley(seed, LEN, rad, gap0 = GAP.normal) {
   const room = (s, d, k) => clamp(d, -gw(s, -1) + k, gw(s, 1) - k); for (const q of rings) { q.d = room(q.s, q.d, rad + 1.4); q.h = Math.max(q.up, ground(q.s, q.d) - at(y, q.s) + rad + 0.6); }
   // 바위 구멍: 협곡마다 길을 가로막은 바위벽에 뚫린 구멍. 가운데에 고리가 있다
   const arches = gorges.map(g => { const s = Math.round(mix(g.s0, g.s1, 0.55)), d = room(s, (R() - 0.5) * 6, rad + 2.6), h = Math.max(8 + R() * 3, ground(s, d) - at(y, s) + rad + 2.8), j = rings.reduce((b, q, i) => Math.abs(q.s - s) < Math.abs(rings[b].s - s) ? i : b, 0); Object.assign(rings[j], { s, d, h, big: true, arch: true }); return { s, d, h, r: rad + 1.7, top: 30 }; }); rings.sort((a, b) => a.s - b.s);
+  // 찻길 다리: 협곡 앞쪽을 가로지르는 높은 다리. 밑으로 빠져나가면 점수, 다리판에 걸리면 쿵
+  const bridges = gorges.map(g => { const s = Math.round(mix(g.s0, g.s1, 0.22)); let lo = 15; for (const q of rings) { const e = Math.abs(q.s - s); if (e < 14) lo = Math.max(lo, q.h + rad + 1.6); else if (e < 45) lo = Math.max(lo, q.h + 3.2); } for (let dd = -gw(s, -1) + 1; dd <= gw(s, 1) - 1; dd += 1.5) lo = Math.max(lo, ground(s, dd) - at(y, s) + 9); lo = Math.min(lo, 19); return { s, lo, hi: lo + 1.7 }; });
   const mark = (R() < 0.5 ? -1 : 1) * (5 + R() * 4); let a = { s: 30, d: 0, h: 10 }; for (const q of rings) { for (let j = 1; j <= 5; j++) { const t = j / 6, e = t * t * (3 - 2 * t), s = mix(a.s, q.s, t), dd = room(s, mix(a.d, q.d, e), 2); coins.push({ s, d: dd, h: Math.max(mix(a.h, q.h, e), ground(s, dd) - at(y, s) + 2) }); } a = q; }
   for (let j = 0; j < 8; j++) { const s = L2 + 6 + j * 13, e = smooth(0, 7, j), dd = mix(a.d, mark, e); coins.push({ s, d: dd, h: ground(s, dd) - at(y, s) + mix(7.5, 2.4, j / 7) }); }
-  return { LEN, N, L1, L2, seed, rings, coins, rad, mark, rel, ground, gorges, arches, gorge, gw, face: (s, d) => { const u = Math.abs(d), g = gw(s, d < 0 ? -1 : 1); return u > g - 0.6 && u < g + 7; }, at: (s, u, yy) => yy, y: s => at(y, s), head: s => at(h, s), slope: s => at(y, s + 1) - at(y, s), lake: s => s > L1 && s < L2,
+  return { LEN, N, L1, L2, seed, rings, coins, rad, mark, rel, ground, gorges, arches, bridges, gorge, gw, face: (s, d) => { const u = Math.abs(d), g = gw(s, d < 0 ? -1 : 1); return u > g - 0.6 && u < g + 7; }, at: (s, u, yy) => yy, y: s => at(y, s), head: s => at(h, s), slope: s => at(y, s + 1) - at(y, s), lake: s => s > L1 && s < L2,
     // 길 옆으로 멀어질수록 옆으로만 뻗어 굽은 안쪽이 겹치지 않게
     pos: (s, u = 0) => { const a = at(h, s), c = Math.cos(a), w = Math.abs(u), o = u < 0 ? -1 : 1, q = smooth(20, 80, w); return { x: at(x, s) + mix(c * w, w / c, q) * o, z: at(z, s) + mix(Math.sin(a) * w * o, 0, q), h: a }; } };
 }
 
 export function makeGlide({ g, pill, text, size, sound, view }) { // view(): 입체 화면(glide3d.js)
   let m = null;
-  const flyer = i => ({ i, human: true, s: 0, d: 0, h: 10, v: 0, vy: 0, yaw: 0, steer: 0, want: 0, lift: 0, wantUp: 0, hy: [0, 0], seen: -9, hands: [-9, -9], body: null, score: 0, rings: 0, combo: 0, next: 0, took: new Set(), boost: -9, hit: -9, ringT: -9, missT: -9, lowT: 0, low: 0, lowS: -9, coinT: -9, streak: 0, done: 0, land: 0, shake: 0, alt: 9, skimT: 0, skim: 0, skimS: -9, wo: 0, woN: 0, woS: -9, pkS: 0, pkT: -9, gin: -1, gHit: 0, gS: -9, gGain: 0, wallSide: 0, px: 1, pxT: 0, pxOff: 0, pxS: -9, ai: 0, archS: -9, archHit: 0 });
+  const flyer = i => ({ i, human: true, s: 0, d: 0, h: 10, v: 0, vy: 0, yaw: 0, steer: 0, want: 0, lift: 0, wantUp: 0, hy: [0, 0], seen: -9, hands: [-9, -9], body: null, score: 0, rings: 0, combo: 0, next: 0, took: new Set(), boost: -9, hit: -9, ringT: -9, missT: -9, lowT: 0, low: 0, lowS: -9, coinT: -9, streak: 0, done: 0, land: 0, shake: 0, alt: 9, skimT: 0, skim: 0, skimS: -9, wo: 0, woN: 0, woS: -9, pkS: 0, pkT: -9, gin: -1, gHit: 0, gS: -9, gGain: 0, wallSide: 0, px: 1, pxT: 0, pxOff: 0, pxS: -9, ai: 0, archS: -9, archHit: 0, bi: 0, brS: -9, brHit: 0 });
   function start(n, level, seed = 1 + Math.random() * 1e6 | 0) {
     const base = SPEED[level], LEN = Math.round(base * SECS), a = []; m = { n, level, base, track: makeValley(seed, LEN, RING[level], GAP[level]), a, t: 0, go: false, over: false, now: 0 };
     for (let i = 0; i < n; i++) { const r = flyer(i); r.s = 4; r.d = n > 1 ? (i ? 4.5 : -4.5) : 0; a.push(r); } view?.()?.reset(m);
@@ -72,6 +74,7 @@ export function makeGlide({ g, pill, text, size, sound, view }) { // view(): 입
     else if (low && t > 2) { a.lowT += dt; if (a.lowT > 0.5) { a.lowT -= 0.5; a.score += 10 * a.px; a.low = s - a.lowS < 0.8 ? a.low + 10 * a.px : 10 * a.px; a.lowS = s; sound('low', a.low); } } else a.lowT = 0;
     const deep = T.gorge(a.s), gap = Math.min(a.d - wl, wr - a.d), near = t > 2 && (a.alt < 4.2 || deep > 0.85 && gap < SKIM + 0.8); // 근접 배수: 땅이나 벽 가까이 오래 붙어 날수록 ×2 … ×5
     if (near && s - a.hit > 1) { a.pxOff = 0; a.pxT += dt; if (a.pxT > 2.2 && a.px < 5) { a.pxT = 0; a.px++; a.pxS = s; sound('up'); } } else { a.pxT = Math.max(0, a.pxT - dt); a.pxOff += dt; if (a.pxOff > 1.6 && a.px > 1) { a.pxOff = 0.6; a.px--; } }
+    for (; a.bi < T.bridges.length && a.s >= T.bridges[a.bi].s; a.bi++) { const q = T.bridges[a.bi]; if (a.h > q.hi + 0.4) continue; if (a.h > q.lo - 0.5) { a.hit = s; a.shake = 1.3; a.v *= 0.7; a.combo = 0; a.px = 1; a.gHit = 1; a.brHit = 1; a.h = q.lo - 1.2; sound('bump', false); } else { a.brHit = 0; a.score += 200 * a.px; sound('up'); } a.brS = s; }
     for (; a.ai < T.arches.length && a.s >= T.arches[a.ai].s; a.ai++) { const q = T.arches[a.ai]; if (Math.hypot(a.d - q.d, a.h - q.h) > q.r - 0.7) { a.hit = s; a.shake = 1.5; a.v *= 0.6; a.combo = 0; a.px = 1; a.gHit = 1; a.archHit = 1; a.d = mix(a.d, q.d, 0.7); a.h = mix(a.h, q.h, 0.7); sound('bump', false); } else { a.archHit = 0; a.score += 300 * a.px; sound('up'); } a.archS = s; } // 구멍 밖 바위에 부딪히면 긁히며 겨우 빠져나간다
     if (deep > 0.85 && gap < SKIM && t > 2 && s - a.hit > 1.2) { a.skimT += dt; if (a.skimT > 0.4) { a.skimT -= 0.4; a.skim = s - a.skimS < 0.7 ? a.skim + 15 * a.px : 15 * a.px; a.score += 15 * a.px; a.skimS = s; sound('low', a.skim); } } else a.skimT = 0; // 벽에 바짝 붙어 날면 점수
     for (const q of T.gorges) { if (a.s > q.s0 && a.s < q.s1 && a.gin !== q.i) { a.gin = q.i; a.gHit = 0; } if (a.gin === q.i && a.s >= q.s1) { a.gin = -1; a.gGain = a.gHit ? 50 : 200; a.score += a.gGain; a.gS = s; sound(a.gHit ? 'ring' : 'up', 3); } }
@@ -94,9 +97,11 @@ export function makeGlide({ g, pill, text, size, sound, view }) { // view(): 입
     else if (t < 0) say(other ? '한 손을 내리면 돌아요' : '한 손을 내리면 그쪽으로 돌아요', 0.07, '#fff', 0.24);
     else if (t < 5) say(other ? '두 손 들면 위로!' : '두 손을 들면 위로, 내리면 아래로!', 0.07, '#fff', 0.24);
     else if (a.s > m.track.L2 - 40) say('빨간 과녁에 내려요!', 0.08);
+    else if (s - a.brS < 1.5) say(a.brHit ? '쿵! 다리 밑으로!' : `다리 밑 통과! +${200 * a.px}`, 0.09, a.brHit ? '#fff' : '#ffd60a');
     else if (s - a.archS < 1.6) say(a.archHit ? '쿵! 구멍 가운데로!' : other ? `구멍 통과! +${300 * a.px}` : `바위 구멍 통과! +${300 * a.px}`, 0.09, a.archHit ? '#fff' : '#ffd60a');
     else if (s - a.pxS < 1) say(`근접 ×${a.px}!`, 0.085 + a.px * 0.006, ['', '', '#5fd0ff', '#7dff6a', '#ffd60a', '#ff5fa2'][a.px]);
     else if (s - a.gS < 2.2) say(a.gHit ? `협곡 통과! +${a.gGain}` : other ? `깔끔! +${a.gGain}` : `한 번도 안 부딪혔어요! +${a.gGain}`, 0.085, '#ffd60a');
+    else if (m.track.bridges.some(q => a.s > q.s - 90 && a.s < q.s - 20)) say(other ? '다리 밑으로!' : '다리 밑으로 빠져나가요!', 0.08, '#fff', 0.24);
     else if (m.track.arches.some(q => a.s > q.s - 110 && a.s < q.s - 25)) say(other ? '구멍으로!' : '바위 구멍으로 쏙!', 0.08, '#fff', 0.24);
     else if (m.track.gorges.some(q => a.s > q.s0 - 140 && a.s < q.s0 - 20)) say(other ? '협곡이에요!' : '바위 협곡이에요! 벽 사이로!', 0.08, '#fff', 0.24);
     else if (s - a.ringT < 0.9) say(a.combo > 1 ? other ? `${a.combo}연속 +${a.gain}` : `${a.combo}번 연속! +${a.gain}` : `통과! +${a.gain}`, 0.1 + Math.min(a.combo, 5) * 0.008, '#ffd60a');
