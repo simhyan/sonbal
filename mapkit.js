@@ -93,3 +93,8 @@ export function makeWeather(scene, kind) {
     fragmentShader: `varying float vA,vR;void main(){vec2 c=gl_PointCoord*2.-1.;float s=sin(vR),o=cos(vR);c=mat2(o,-s,s,o)*c;float r=${kind === 'petal' || kind === 'leaf' ? 'length(c*vec2(1.,1.9))' : kind === 'rain' ? 'length(c*vec2(5.,1.))' : 'length(c)'};float a=${kind === 'firefly' ? 'pow(max(0.,1.-r),2.)*1.6' : `smoothstep(1.,${kind === 'snow' || kind === 'dust' ? '.2' : '.7'},r)`}*vA*${kind === 'rain' ? '.45' : kind === 'dust' ? '.5' : '.92'};if(a<.01)discard;gl_FragColor=vec4(${vec(new THREE.Color(color).toArray())}${kind === 'petal' || kind === 'leaf' ? '*(.75+.35*fract(vR*.159))' : ''},a);\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; m.renderOrder = 8; scene.add(m);
   return { at(c, t, h) { U.uC.value.copy(c.position); U.uT.value = t % 2000; U.uH.value = h; } };
 }
+
+// ── 실사 결 ── Poly Haven(CC0) 사진에서 밝기 결만 뽑은 회색 그림. 캔버스 색 위에 덧씌워 진짜 아스팔트·벽돌·회벽 결을 낸다
+export const DETAIL = {};
+export const loadDetail = names => Promise.all(names.map(n => DETAIL[n] ? 0 : new Promise(r => { const i = new Image(); i.onload = () => { DETAIL[n] = i; r(); }; i.onerror = r; i.src = `tex/${n}.webp?v=1`; })));
+export const grain = (g, n, x, y, w, h, tile = 512, a = 1) => { const im = DETAIL[n]; if (!im) return; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = a; for (let yy = y; yy < y + h; yy += tile) for (let xx = x; xx < x + w; xx += tile) g.drawImage(im, xx, yy, tile, tile); g.restore(); };

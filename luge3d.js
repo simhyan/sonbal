@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeProps, makeHeaven, makeWeather, vec, tint as hue, cap, bloom, HASH } from './mapkit.js?v=117';
+import { makeProps, makeHeaven, makeWeather, vec, tint as hue, cap, bloom, HASH, loadDetail, grain } from './mapkit.js?v=119';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), UP = new V3(0, 1, 0), FW = new V3(0, 0, 1), t1 = new V3(), t2 = new V3(), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4();
@@ -30,8 +30,8 @@ export async function makeRide(canvas, { HW, board = false, K = null }) {
   const scene = new THREE.Scene(), TL = new THREE.TextureLoader(), GL = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), rep = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const tex = async (n, color = true) => { const t = await TL.loadAsync(n); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const WHO = ['Male_Child_01', 'Female_Child_01', 'Male_Adult_13', 'Female_Adult_01', 'Male_Child_02', 'Sports_Male_04'];
-  const [groundN, trees, bush, grass, dirt, ...men] = await Promise.all([tex('court/ground_n.webp', false), tex('luge/trees.webp'), tex('luge/bush.webp'), tex('luge/grass.webp'), tex('luge/dirt.webp'), ...WHO.map(n => GL.loadAsync(`court/${n}.low.glb`).then(g => g.scene))]);
-  [groundN, grass, dirt].forEach(rep); const rock = board ? rep(await tex('glide/rock.webp')) : null;
+  const [groundN, trees, bush, grass, dirt, ...men] = await Promise.all([tex('court/ground_n.webp', false), tex('luge/trees.webp?v=2'), tex('luge/bush.webp?v=2'), tex('luge/grass.webp?v=2'), tex('luge/dirt.webp?v=2'), ...WHO.map(n => GL.loadAsync(`court/${n}.low.glb`).then(g => g.scene))]);
+  await loadDetail(['asphalt', 'slab']); [groundN, grass, dirt].forEach(rep); const rock = board ? rep(await tex('glide/rock.webp?v=2')) : null;
 
   // ── 빛과 하늘 ──
   const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), SUN = new V3(); scene.add(hemi);
@@ -65,13 +65,13 @@ export async function makeRide(canvas, { HW, board = false, K = null }) {
 
   // ── 바닥 재료 ──
   const roadT = board ? rep(cv(1024, 1024, (g, w, h) => { // 아스팔트 찻길: 가운데 노란 두 줄, 가장자리 흰 줄
-    seed = 77; g.fillStyle = K?.road || '#77787c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 420; i++) { const x = R() * w, y = R() * h, s = rr(14, 130), c = R() < 0.5 ? '190,190,196' : '30,31,36', k = rr(0.03, 0.09); for (const dy of [-h, 0, h]) { const q = g.createRadialGradient(x, y + dy, 0, x, y + dy, s); q.addColorStop(0, `rgba(${c},${k})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - s, y + dy - s, s * 2, s * 2); } }
+    seed = 77; g.fillStyle = K?.road || '#77787c'; g.fillRect(0, 0, w, h); grain(g, 'asphalt', 0, 0, w, h, 256); for (let i = 0; i < 420; i++) { const x = R() * w, y = R() * h, s = rr(14, 130), c = R() < 0.5 ? '190,190,196' : '30,31,36', k = rr(0.03, 0.09); for (const dy of [-h, 0, h]) { const q = g.createRadialGradient(x, y + dy, 0, x, y + dy, s); q.addColorStop(0, `rgba(${c},${k})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - s, y + dy - s, s * 2, s * 2); } }
     for (const x of [0.14, 0.36, 0.64, 0.86]) { const q = g.createLinearGradient((x - 0.07) * w, 0, (x + 0.07) * w, 0); q.addColorStop(0, 'rgba(34,35,40,0)'); q.addColorStop(0.5, 'rgba(34,35,40,.2)'); q.addColorStop(1, 'rgba(34,35,40,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }
     g.fillStyle = K ? K.line || 'rgba(0,0,0,0)' : '#f0ac10'; for (const x of [-22, 8]) g.fillRect(w / 2 + x, 0, 14, h); g.fillStyle = '#e9ebee'; for (const x of [34, w - 50]) g.fillRect(x, 0, 16, h);
     for (let i = 0; i < 6; i++) { let x = R() * w, y = R() * h; g.lineWidth = rr(2, 5); g.strokeStyle = 'rgba(38,39,44,.6)'; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 22; k++) { x += rr(-18, 18); y += rr(4, 20); g.lineTo(x, y); } g.stroke(); }
     const im = g.getImageData(0, 0, w, h); for (let i = 0; i < im.data.length; i += 4) { const n = (R() - 0.5) * 46; im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } g.putImageData(im, 0, 0);
   })) : rep(cv(1024, 1024, (g, w, h) => { // 6.6미터 사각형 콘크리트
-    seed = 77; g.fillStyle = K?.road || '#bdb8b0'; g.fillRect(0, 0, w, h); if (K?.line) { g.fillStyle = K.line; g.fillRect(w / 2 - 9, 0, 18, h * 0.55); }
+    seed = 77; g.fillStyle = K?.road || '#bdb8b0'; g.fillRect(0, 0, w, h); grain(g, 'slab', 0, 0, w, h, 512, .85); if (K?.line) { g.fillStyle = K.line; g.fillRect(w / 2 - 9, 0, 18, h * 0.55); }
     const spot = (n, s0, s1, a) => { for (let i = 0; i < n; i++) { const x = R() * w, y = R() * h, s = rr(s0, s1), c = R() < 0.5 ? '255,250,238' : '64,58,48', k = rr(a * 0.4, a); for (const dy of [-h, 0, h]) { const q = g.createRadialGradient(x, y + dy, 0, x, y + dy, s); q.addColorStop(0, `rgba(${c},${k})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - s, y + dy - s, s * 2, s * 2); } } };
     spot(120, 40, 190, 0.1); spot(500, 5, 26, 0.09);
     for (const x of [0.32, 0.68]) { const q = g.createLinearGradient((x - 0.13) * w, 0, (x + 0.13) * w, 0); q.addColorStop(0, 'rgba(70,64,56,0)'); q.addColorStop(0.5, 'rgba(70,64,56,.17)'); q.addColorStop(1, 'rgba(70,64,56,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }

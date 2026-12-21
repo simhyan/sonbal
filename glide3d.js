@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeProps, makeHeaven, makeWeather, vec, tint, cap } from './mapkit.js?v=117';
+import { makeProps, makeHeaven, makeWeather, vec, tint, cap } from './mapkit.js?v=119';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), UP = new V3(0, 1, 0), FW = new V3(0, 0, 1), t1 = new V3(), t2 = new V3(), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4();
@@ -22,7 +22,7 @@ export async function makeSky(canvas, K = null) {
   const scene = new THREE.Scene(), TL = new THREE.TextureLoader(), GL = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), rep = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const tex = async (n, color = true) => { const t = await TL.loadAsync(n); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const WHO = ['Male_Child_01', 'Female_Child_01', 'Male_Child_02', 'Sports_Male_04'];
-  const [groundN, trees, bush, grass, alp, rock, ...men] = await Promise.all([tex('court/ground_n.webp', false), tex('luge/trees.webp'), tex('luge/bush.webp'), tex('luge/grass.webp'), tex('glide/alp.webp'), tex('glide/rock.webp'), ...WHO.map(n => GL.loadAsync(`court/${n}.low.glb`).then(g => g.scene))]);
+  const [groundN, trees, bush, grass, alp, rock, ...men] = await Promise.all([tex('court/ground_n.webp', false), tex('luge/trees.webp?v=2'), tex('luge/bush.webp?v=2'), tex('luge/grass.webp?v=2'), tex('glide/alp.webp'), tex('glide/rock.webp?v=2'), ...WHO.map(n => GL.loadAsync(`court/${n}.low.glb`).then(g => g.scene))]);
   [groundN, grass, alp, rock].forEach(rep);
   const mesh = (geo, mat, x = 0, y = 0, z = 0, o = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); o.add(m); return m; };
   const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -59,10 +59,7 @@ diffuseColor.rgb=k*(.69+.62*n3)*(.85+.3*n2);`); };
   const wetN = groundN.clone(); wetN.repeat.set(1, 1); const waterM = new THREE.MeshStandardMaterial({ color: K?.water || '#0e5a50', roughness: 0.07, metalness: 0.1, normalMap: wetN, normalScale: new THREE.Vector2(0.1, 0.1), envMapIntensity: 1.7 });
 
   // ── 나무와 풀 ── 늘 보는 쪽을 향하는 그림. 왼쪽 두 칸은 전나무
-  const firs = cv(2048, 1024, (g, w, h) => {
-    const C = 512; g.drawImage(trees.image, C, 0, C, 1024, C * 2, 0, C, 1024); g.drawImage(trees.image, C * 3, 0, C, 1024, C * 3, 0, C, 1024); seed = 91;
-    for (let c = 0; c < 2; c++) { const cx = C * (c + 0.5), wide = c ? 205 : 165; g.fillStyle = '#3a2d20'; g.fillRect(cx - 9, 880, 18, 144); for (let pass = 0; pass < 2; pass++) for (let y = 36; y < 960; y += 11) { const t = (y - 30) / 930, half = wide * Math.pow(t, 0.82) * (0.86 + 0.2 * Math.sin(y * 0.19 + c)), n = 5 + t * 26 | 0; for (let i = 0; i < n; i++) { const u = (R() * 2 - 1), x = cx + u * half * rr(0.5, 1), len = (12 + t * 34) * rr(0.7, 1.2), sh = pass ? rr(0.75, 1.25) : rr(0.35, 0.6), lit = (u < 0 ? 1.1 : 0.85) * sh; g.strokeStyle = `rgb(${38 * lit | 0},${74 * lit | 0},${46 * lit | 0})`; g.lineWidth = rr(3, 8); g.lineCap = 'round'; g.beginPath(); g.moveTo(x - u * len * 0.5, y - len * 0.12); g.quadraticCurveTo(x, y + len * 0.1, x + u * len * 0.7, y + len * rr(0.25, 0.6)); g.stroke(); } } }
-  });
+  const firs = await tex('glide/firs.webp?v=2'); // Poly Haven 나무 모델(CC0)을 찍은 그림: 전나무 둘, 활엽수 둘
   const uT = { value: 0 }, plantM = (map, cut, tint) => new THREE.ShaderMaterial({ uniforms: { map: { value: map }, uT, haze: { value: new THREE.Color(HAZE).convertLinearToSRGB() } }, alphaToCoverage: true,
     vertexShader: `attribute vec3 iP;attribute vec4 iS;varying vec2 vU;varying float vF,vB,vY;uniform float uT;
 void main(){vec3 r=normalize(vec3(viewMatrix[0][0],0.,viewMatrix[2][0]));float c=floor(iS.z),m=iS.w<0.?-1.:1.;vec3 w=iP+r*position.x*iS.x+vec3(0.,position.y*iS.y,0.);w.xz+=r.xz*sin(uT*1.3+iP.x*.7+iP.z*.4)*.012*position.y*position.y*iS.y;

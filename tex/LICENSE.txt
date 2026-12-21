@@ -1,0 +1,4 @@
+실사 재료: Poly Haven (polyhaven.com), CC0.
+결 사진(tex/*.webp, 밝기 결만): asphalt<-asphalt_02, pavers<-concrete_pavers, brick<-brick_wall_02, plaster<-plastered_wall_02, concrete<-concrete_wall_003, tiles<-rectangular_facade_tiles, slab<-concrete_floor_02
+땅: luge/grass<-leafy_grass, luge/dirt<-forest_ground_04, glide/rock<-cliff_side (색은 게임에 맞춤)
+나무·풀 그림(luge/trees, luge/bush, glide/firs): tree_small_02, island_tree_01, island_tree_02, jacaranda_tree, fir_tree_01, fern_02, grass_medium_01 모델을 찍음
