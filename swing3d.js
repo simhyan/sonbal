@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeProps, makeHeaven, makeWeather, tint, cap, bloom, HASH, loadDetail, grain, DETAIL } from './mapkit.js?v=122';
-import { BLOCK, LEN } from './swing.js?v=122';
+import { makeProps, makeHeaven, makeWeather, tint, cap, bloom, HASH, loadDetail, grain, DETAIL } from './mapkit.js?v=125';
+import { BLOCK, LEN } from './swing.js?v=125';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), UP = new V3(0, 1, 0), FW = new V3(0, 0, 1), t1 = new V3(), t2 = new V3(), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4();
@@ -112,6 +112,7 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,smoothstep(${F0.toFixed(1)},${F1.toFi
       for (const o of [-1, 1]) for (let s = s0 + 12; s < s0 + BLOCK - 4; s += 12) { const p = at(s + rr(-1, 1), o * 10.2), h = rr(6, 9); A.push([p[0], 0, p[2], h * 0.66, h, (R() * 4 | 0) + 0.5, rr(0.95, 1.35) * (R() < 0.5 ? -1 : 1)]); }
     }
     for (const o of [-1, 1]) for (let s = s0 + 18; s < s0 + BLOCK; s += 24) { const p = T.pos(s, o * 8.7); L.push(put(p.x, 0, p.z, -p.h - o * Math.PI / 2)); } inst(lampG, metalM, L, g); inst(bulbG, bulbM, L, g);
+    for (const w of T.walls) if (Math.floor(w.s / BLOCK) === b) { const p = T.pos(w.s, 0), f = Math.max(0, faces.findIndex(F => F.kind === 'brick')); box(B.f[f], B.roof, p.x, p.z, p.h, WALL * 2, 2.6, 0, w.top, true, 0); } // 길을 막은 벽
     faces.forEach((m, i) => bake(B.f[i], m, g)); bake(B.shop, shopM, g); bake(B.roof, roofM, g); plants(A, g); props?.add(g, s0, s0 + BLOCK, (s, o, u) => { const d = o ? o * (u < 8 ? WALL - 4.6 + u * 0.9 : WALL + u) : 0, p = T.pos(s, d); return [p.x, kind === 'river' && u > 2 ? -9 : 0.05, p.z, p.h]; }); return { g, s0, s1: s0 + BLOCK };
   }
   const bridgeSide = new THREE.MeshStandardMaterial({ color: '#d7c7b0', roughness: 0.7, side: THREE.DoubleSide });
@@ -183,7 +184,7 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,smoothstep(${F0.toFixed(1)},${F1.toFi
   const cams = [0, 1].map(() => new THREE.PerspectiveCamera(66, 1, 0.2, 1500)), look = [{}, {}]; cams.forEach(c => { c.rotation.order = 'YXZ'; }); let W = 0, H = 0, ratio = 1, last = 0, slow = 0, seen = 0, was = 0, old = 1, fixed = false;
   function eye(i, a, s, aspect, dt) { // 뒤에서 따라가는 눈. 떨어질 때는 길을 내려다보고, 솟을 때는 하늘을 본다
     const c = cams[i], L = look[i], me = T.head(a.s + 8), up = clamp(a.vy / 30, -0.75, 0.55), k = 1 - Math.exp(-dt * 4.5); if (L.h == null) { L.h = me; L.p = 0; L.f = 66; L.b = 0; L.y = a.y; L.d = a.d; L.k = 6; }
-    L.h += (me - L.h) * k; L.p += ((a.mode === 'stand' ? -0.3 : a.done || a.mode === 'land' || a.mode === 'ground' ? -0.12 : up * 0.62 - 0.08) - L.p) * (1 - Math.exp(-dt * 3.2)); L.y += (a.y - L.y) * (1 - Math.exp(-dt * 9)); L.d += (a.d - L.d) * k; const v = Math.hypot(a.v, a.vy); L.f += (clamp(60 + (v / world.base - 0.6) * 22, 60, 88) - L.f) * (1 - Math.exp(-dt * 3)); L.b += (-a.steer * 0.26 - L.b) * k; L.k += ((aspect < 1.25 ? 4.9 : 4.3) - L.k) * k;
+    L.h += (me - L.h) * k; L.p += ((a.mode === 'climb' ? 0.85 : a.mode === 'stand' ? -0.3 : a.done || a.mode === 'land' || a.mode === 'ground' ? -0.12 : up * 0.62 - 0.08) - L.p) * (1 - Math.exp(-dt * 3.2)); L.y += (a.y - L.y) * (1 - Math.exp(-dt * 9)); L.d += (a.d - L.d) * k; const v = Math.hypot(a.v, a.vy); L.f += (clamp(60 + (v / world.base - 0.6) * 22, 60, 88) - L.f) * (1 - Math.exp(-dt * 3)); L.b += (-a.steer * 0.26 - L.b) * k; L.k += ((a.mode === 'climb' ? 8.5 : aspect < 1.25 ? 4.9 : 4.3) - L.k) * k; // 벽을 탈 때는 뒤 아래에서 벽 위쪽을 올려다본다
     const p = T.pos(a.s, L.d), back = L.k * Math.cos(L.p), y = L.y + 0.95 - Math.sin(L.p) * L.k * 0.9 + (a.done || a.mode === 'stand' || a.mode === 'land' || a.mode === 'ground' ? 1.1 : 0); c.fov = L.f; c.aspect = aspect; c.position.set(p.x - Math.sin(L.h) * back, Math.max(1.2, y) + Math.sin(s * 60) * a.shake * 0.1, p.z + Math.cos(L.h) * back); c.rotation.set(L.p, -L.h, L.b); c.updateProjectionMatrix(); c.updateMatrixWorld(true);
   }
   return {
