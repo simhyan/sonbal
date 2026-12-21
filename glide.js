@@ -12,7 +12,7 @@ export function makeValley(seed, LEN, rad, gap0 = GAP.normal) {
   const y0 = y[L1 + 5]; for (let q = 0; q < N; q++) y[q] -= y0;
   const at = (A, s) => { const c = clamp(s, 0, N - 1.001), q = c | 0; return mix(A[q], A[q + 1], c - q); }, ns = (a, b, p) => Math.sin(a + p) * Math.cos(b - p * 1.3);
   // 협곡: 양쪽에 바위벽이 솟아 길이 좁아진다. gw(s, 쪽)는 길 가운데에서 벽까지
-  const gorges = [[0.2, 0.17], [0.45, 0.12]].map(([f, l], i) => ({ i, s0: Math.round(LEN * f), s1: Math.round(LEN * (f + l)) })), IN = 46;
+  const gorges = [[0.08, 0.28], [0.44, 0.14]].map(([f, l], i) => ({ i, s0: Math.round(LEN * f), s1: Math.round(LEN * (f + l)) })), IN = 46;
   const gorge = s => { for (const q of gorges) if (s > q.s0 - 50 && s < q.s1 + 50) return smooth(q.s0 - 50, q.s0, s) * (1 - smooth(q.s1, q.s1 + 50, s)); return 0; };
   const gw = (s, o) => { const e = gorge(s); if (!e) return 1e9; const g = gap0 * (1 + 0.16 * Math.sin(s * 0.031 + p1) + 0.07 * Math.sin(s * 0.093 + p2 + o)) + 0.9 * o * Math.sin(s * 0.017 + p3); return mix(IN, Math.max(g, 6.2), e); };
   const wall = (s, d) => { const e = gorge(s); if (!e) return 0; const o = d < 0 ? -1 : 1, u = Math.abs(d), g = gw(s, o), w = smooth(0, 3.2, u - g), top = 34 + 14 * ns(s * 0.019, o, p1) + 6 * ns(s * 0.07, o * 2, p3); return w * smooth(0, 0.35, e) * (top + 2.4 * ns(s * 0.21, u * 0.35, p3) + 1.4 * ns(s * 0.6, u * 0.8 + o, p2)) + w * w * Math.max(0, u - g - 3.2) * 0.5; };
