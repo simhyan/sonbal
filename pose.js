@@ -36,7 +36,8 @@ export async function openCamera(video, { back = false, zoom = 1 } = {}) {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('insecure'), { name: 'Insecure' });
   const wide = zoom < 1, face = back ? 'environment' : 'user', stop = s => s?.getTracks().forEach(t => t.stop());
   // 넓게 찍을 때는 잘라 내지 않은 그대로를 받고, 휴대폰은 위아래도 넓은 4:3으로 받는다
-  const ask = id => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : { facingMode: face }), width: { ideal: 1280 }, height: { ideal: wide && PHONE ? 960 : 720 }, frameRate: { ideal: wide ? 30 : 60, min: 15 }, ...(wide ? { resizeMode: { ideal: 'none' } } : {}) } });
+  // 뒤 카메라는 1080, 앞 카메라는 720으로 받는다(몸 인식은 어차피 작게 줄여서 본다)
+  const ask = id => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : { facingMode: face }), width: { ideal: back ? 1920 : 1280 }, height: { ideal: back ? (wide && PHONE ? 1440 : 1080) : wide && PHONE ? 960 : 720 }, frameRate: { ideal: wide ? 30 : 60, min: 15 }, ...(wide ? { resizeMode: { ideal: 'none' } } : {}) } });
   const range = s => { try { return s.getVideoTracks()[0].getCapabilities?.().zoom || null; } catch { return null; } };
   const set = async (s, z) => { try { await s.getVideoTracks()[0].applyConstraints({ advanced: [{ zoom: z }] }); return true; } catch { return false; } };
   stop(video.srcObject); video.srcObject = null;
