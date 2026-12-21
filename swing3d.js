@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeProps, makeHeaven, makeWeather, tint, cap, bloom, HASH, loadDetail, grain, DETAIL } from './mapkit.js?v=126';
-import { BLOCK, LEN } from './swing.js?v=126';
+import { makeProps, makeHeaven, makeWeather, tint, cap, bloom, HASH, loadDetail, grain, DETAIL } from './mapkit.js?v=127';
+import { BLOCK, LEN } from './swing.js?v=127';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), UP = new V3(0, 1, 0), FW = new V3(0, 0, 1), t1 = new V3(), t2 = new V3(), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4();
@@ -120,7 +120,7 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,smoothstep(${F0.toFixed(1)},${F1.toFi
   // ── 자동차 ──
   const flat = g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; }, prof = (pts, w) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); return flat(new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.1, bevelSegments: 2 }).translate(0, 0, -w / 2).rotateY(-Math.PI / 2)); };
   const bodyG = prof([[-2.1, 0.35], [2.1, 0.35], [2.15, 0.75], [1.3, 0.9], [0.65, 1.38], [-1.05, 1.4], [-1.7, 0.95], [-2.15, 0.88]], 1.6), glassG = prof([[1.15, 0.92], [0.6, 1.3], [-1, 1.32], [-1.5, 0.95]], 1.66), wheelG = mergeGeometries([[-1.3, 0.85], [1.3, 0.85], [-1.3, -0.85], [1.3, -0.85]].map(([z, x]) => new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14).rotateZ(Math.PI / 2).translate(x, 0.34, z))), tailG = mergeGeometries([-0.62, 0.62].map(x => new THREE.BoxGeometry(0.36, 0.14, 0.06).translate(x, 0.74, -2.2)));
-  const NC = 46, carM = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.2, envMapIntensity: 1.6 }), CC = ['#f4f4f2', '#2a2e36', '#b9bec4', '#2f6fb0', '#c8452f', '#e8e2d2', '#f0a51f', '#3f7f5f'], cars = [[bodyG, carM], [glassG, new THREE.MeshStandardMaterial({ color: '#18222c', roughness: 0.1, envMapIntensity: 2 })], [wheelG, new THREE.MeshLambertMaterial({ color: '#17171a' })], [tailG, new THREE.MeshBasicMaterial({ color: '#ff3a26', toneMapped: false })]].map(([a, b]) => { const m = new THREE.InstancedMesh(a, b, NC); m.frustumCulled = false; scene.add(m); return m; }); for (let i = 0; i < NC; i++) cars[0].setColorAt(i, new THREE.Color(CC[i * 5 % CC.length]));
+  const NC = 46, carM = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.2, envMapIntensity: 1.6 }), CC = K?.cars || ['#f4f4f2', '#2a2e36', '#b9bec4', '#2f6fb0', '#c8452f', '#e8e2d2', '#f0a51f', '#3f7f5f'], cars = [[bodyG, carM], [glassG, new THREE.MeshStandardMaterial({ color: '#18222c', roughness: 0.1, envMapIntensity: 2 })], [wheelG, new THREE.MeshLambertMaterial({ color: '#17171a' })], [tailG, new THREE.MeshBasicMaterial({ color: '#ff3a26', toneMapped: false })]].map(([a, b]) => { const m = new THREE.InstancedMesh(a, b, NC); m.frustumCulled = false; scene.add(m); return m; }); for (let i = 0; i < NC; i++) cars[0].setColorAt(i, new THREE.Color(CC[i * 5 % CC.length]));
   function traffic(s, a) { for (let i = 0; i < NC; i++) { const lane = i % 4, o = lane < 2 ? 1 : -1, v = o > 0 ? 9 + lane * 2 : -10 - lane, span = 440, q = ((i * 37.7 + v * s - a.s) % span + span) % span - 30 + a.s, d = o * (lane % 2 ? 5.9 : 2.1), p = T.pos(q, d), hide = a.land && Math.abs(q - a.land.s1) < 14 || a.mode === 'ground' && q > a.s - 20 && q < a.s + 30; const M = put(p.x, hide ? -50 : 0.03, p.z, o > 0 ? Math.PI - p.h : -p.h); for (const c of cars) c.setMatrixAt(i, M); } for (const c of cars) c.instanceMatrix.needsUpdate = true; }
 
   // ── 영웅 ── 헬멧과 망토. 옷 빛깔은 몸의 자리마다 다르게 입힌다
@@ -177,7 +177,7 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,smoothstep(${F0.toFixed(1)},${F1.toFi
   function sparkle(dt) { const X = dG.attributes.position, C = dG.attributes.color, Z = dG.attributes.sz; dust.forEach((q, i) => { if ((q.t += dt) > q.l) { Z.array[i] = 0; return; } q.v.y -= 4 * dt; q.p.addScaledVector(q.v, dt); const f = 1 - q.t / q.l; q.p.toArray(X.array, i * 3); hue.setHSL(q.h, 0.95, 0.62).multiplyScalar(f).toArray(C.array, i * 3); Z.array[i] = q.z * (0.4 + f * 0.6); }); X.needsUpdate = C.needsUpdate = Z.needsUpdate = true; }
 
   const wipe = o => o.traverse(q => { if (q.userData.own) q.geometry.dispose(); if (q.isInstancedMesh) q.dispose(); });
-  function reset(m) { for (const c of chunks) { scene.remove(c.g); wipe(c.g); } T = m.track; world = m; chunks = []; props = K && (props || makeProps(K, 7)); look.forEach(l => { l.h = null; }); crew.forEach(P => P.rib.forEach(r => { r.log.length = 0; })); dust.forEach(q => { q.t = 99; }); slow = seen = was = last = 0; made = 0; grow(700); }
+  function reset(m) { for (const c of chunks) { scene.remove(c.g); wipe(c.g); } T = m.track; world = m; chunks = []; props = K && (props || makeProps(K, 7, { gap: (s, p) => { if (!p.city) return false; const q = s % BLOCK; return T.zone(s) !== 'city' || q < 14 || q > BLOCK - 13 || p.city === 2 && Math.abs(q - 18) > 7 && Math.abs(q - 54) > 7; } })); look.forEach(l => { l.h = null; }); crew.forEach(P => P.rib.forEach(r => { r.log.length = 0; })); dust.forEach(q => { q.t = 99; }); slow = seen = was = last = 0; made = 0; grow(700); }
   let made = 0; const grow = to => { for (; made * BLOCK < Math.min(to, T.N - BLOCK); made++) { const q = chunk(made); chunks.push(q); scene.add(q.g); } }; // 앞쪽 동네는 가면서 만든다
 
   // ── 그리기 ──
