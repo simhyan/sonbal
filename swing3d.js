@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeProps, makeHeaven, makeWeather, tint, cap, bloom, HASH, loadDetail, grain, DETAIL } from './mapkit.js?v=128';
-import { BLOCK, LEN } from './swing.js?v=128';
+import { makeProps, makeHeaven, makeWeather, tint, cap, bloom, HASH, loadDetail, grain, DETAIL } from './mapkit.js?v=129';
+import { BLOCK, LEN } from './swing.js?v=129';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), UP = new V3(0, 1, 0), FW = new V3(0, 0, 1), t1 = new V3(), t2 = new V3(), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4();
@@ -25,7 +25,7 @@ export async function makeTown(canvas, K = null) { // K: 새 맵의 값(maps.js)
   const detailP = loadDetail(['asphalt', 'pavers', 'brick', 'plaster', 'tiles', 'concrete']); const [trees, groundN, ...men] = await Promise.all([TL.loadAsync('luge/trees.webp?v=2'), TL.loadAsync('court/ground_n.webp'), ...WHO.map(n => GL.loadAsync(`court/${n}.low.glb`).then(g => g.scene))]); trees.colorSpace = THREE.SRGBColorSpace; trees.anisotropy = 8; rep(groundN);
   await detailP;
   const mesh = (geo, mat, x = 0, y = 0, z = 0, o = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); o.add(m); return m; };
-  const cv = (w, h, f, color = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const cv = (w, h, f, color = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
   let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * R(), pick = l => l[R() * l.length | 0];
 
   // ── 빛과 노을 하늘 ──
@@ -192,7 +192,7 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,smoothstep(${F0.toFixed(1)},${F1.toFi
     resize(w, h) { W = w; H = h; renderer.setPixelRatio(1); renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false); },
     render(m, s, W1, H1, real) {
       if (m !== world) reset(m); if (W1 !== W || H1 !== H) this.resize(W1, H1); const dt = last ? clamp(real - last, 0, 0.1) : 0.03; last = real; uT.value = real; wN.offset.set(real * 0.02 % 1, real * 0.03 % 1);
-      if (!fixed) { seen += dt; slow++; if (seen > 3) { const ms = seen / slow; if (was && ms > was * 0.88) { ratio = old; fixed = true; this.resize(W, H); } else if (ms > 0.036 && ratio > 0.55) { was = ms; old = ratio; ratio *= 0.8; this.resize(W, H); } else was = 0; seen = slow = 0; } }
+      if (!fixed) { seen += dt; slow++; if (seen > 3) { const ms = seen / slow; if (was && ms > was * 0.88) { ratio = old; fixed = true; this.resize(W, H); } else if (ms > 0.036 && W * ratio > 1300) { was = ms; old = ratio; ratio *= 0.8; this.resize(W, H); } else was = 0; seen = slow = 0; } }
       const lead = Math.max(...m.a.map(a => a.s)); if (made * BLOCK < lead + SEE + 60) grow(made * BLOCK + 1); crew.forEach((P, i) => { const on = i < m.n; P.g.visible = on; if (!on) { P.blob.visible = P.pad.visible = false; P.ropes.forEach(r => { r.visible = false; }); P.lamps.forEach(r => { r.visible = false; }); } }); m.a.forEach((a, i) => { act(crew[i], a, s, dt); glow(crew[i], a, s, dt, real); }); for (let i = m.n; i < crew.length; i++) crew[i].rib.forEach(r => { r.visible = false; }); sparkle(dt); dM.uniforms.H.value = H * ratio; const w = Math.round(W * ratio), h = Math.round(H * ratio), lamps = crew.map(P => P.lamps.map(l => l.visible));
       for (let i = 0; i < m.n; i++) { const x = Math.round(i * w / m.n), cw = Math.round((i + 1) * w / m.n) - x, a = m.a[i]; eye(i, a, s, cw / h, dt); const c = this.free || cams[i]; if (this.free) { c.aspect = cw / h; c.updateProjectionMatrix(); } traffic(s, a); for (const q of chunks) q.g.visible = q.s1 > a.s - 30 && q.s0 < a.s + SEE; far.position.copy(c.position);
         crew.forEach((P, j) => { if (j >= m.n) return; const b = m.a[j], near = j === i || b.s > a.s - 1 || b.s < a.s - 12; P.g.visible = near; P.lamps.forEach((l, k) => { l.visible = lamps[j][k] && (j === i || !!b.sw); }); }); for (let j = 0; j < m.n; j++) ribbon(crew[j], c, real); renderer.setViewport(x, 0, cw, h); renderer.setScissor(x, 0, cw, h); renderer.clear(); air?.at(c, real, h); if (props) props.uT.value = real; renderer.render(scene, c); }
