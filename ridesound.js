@@ -67,6 +67,9 @@ export function makeRideSound(ac, out) {
     both() { HIT.catch(); HIT.boost(); },
     fling(v = 0) { puff(1, 0.9, 350, 2000, { up: 0.4, pan: -0.3, to: 0.3 }); sip(1.2, 0.35); if (v >= 2) wow(0.8 + Math.min(v, 9) * 0.06, v >= 5); },
     up() { puff(0.9, 0.8, 320, 1900, { up: 0.5 }); wow(1); },
+    dive() { puff(0.9, 1.6, 2800, 480, { up: 0.5 }); tone(1500, 500, 0.14, 1.5); sip(1.2, 0.4); wow(0.9); }, // 머리부터 떨어진다: 높은 데서 낮은 데로 휘파람처럼
+    skim() { puff(1, 0.8, 420, 3000, { up: 0.35, pan: -0.5, to: 0.5 }); puff(0.7, 0.6, 2400, 700, { at: 0.08, up: 0.2, buf: GRIT }); [0.02, 0.2, 0.38].forEach((t, i) => puff(0.65, 0.3, 1300, 480, { at: t, pan: i % 2 ? 0.2 : -0.2, to: i % 2 ? 1 : -1, up: 0.35 })); }, // 길 위를 스친다: 차들이 휙휙 지나간다
+    horn() { for (const at of [0, 0.3]) for (const f of [311, 392]) tone(f, f * 0.985, 0.17, 0.26, at, 'sawtooth', 0.3); }, // 버스가 빵빵
     whirl(v = 0) { puff(0.8, 0.35, 700, 2600, { up: 0.5, pan: -0.7, to: 0.7 }); [0, 4, 7, 12].forEach((n, i) => metal(1046 * 2 ** (n / 12), 0.05, 0.5, i * 0.05, i * 0.3 - 0.45)); if (v > 2) wow(1, true); },
     step(f) { const p = f ? 0.28 : -0.28; puff(0.55, 0.1, 1100, 320, { up: 0.04, buf: GRIT, pan: p }); tone(92, 48, 0.5, 0.07, 0, 'sine', p); }, // 흙길을 디디는 발
     hop() { tone(130, 70, 0.5, 0.09); puff(0.6, 0.45, 500, 1500, { up: 0.5 }); sip(1.1, 0.3); },
