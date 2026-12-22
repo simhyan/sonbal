@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="AR가족">
 <meta name="robots" content="noindex">
 <title>AR가족 게임</title>
 <script>/* 카톡 안에서는 카메라가 안 될 수 있어 휴대폰 브라우저로 넘긴다 */if(/KAKAOTALK/i.test(navigator.userAgent))location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href)</script>
@@ -64,7 +65,7 @@ h1{margin:0 0 .35em;font-size:3.6rem;line-height:1.08;font-weight:800;letter-spa
   </svg>
   <div><h1>AR가족 게임</h1>
   <p id="intro">카메라 앞에서 온 가족이 몸으로 놀아요.</p>
-  <button id="start">시작하기</button><button id="put" hidden></button></div>
+  <button id="start">시작하기</button><button id="put" hidden></button><div id="gqBar" style="margin-top:14px"></div></div>
 </div>
 <div id="list" hidden>
   <div class="top"><div class="seg" id="groups" role="group" aria-label="놀이 묶음"><button data-g="song">노래 놀이</button><button data-g="ride">탈것 놀이</button></div><div class="seg" role="group" aria-label="놀이 고르기"><button data-k="play" data-v="move">동작 따라 하기</button><button data-k="play" data-v="ball">공 치기</button><button data-k="play" data-v="bubble">방울 터뜨리기</button><button data-k="play" data-v="wipe">쓱싹쓱싹</button><button data-k="play" data-v="tennis">테니스</button><button data-k="play" data-v="foot">족구</button><button data-k="play" data-v="luge">썰매차</button><button data-k="play" data-v="glide">패러글라이딩</button><button data-k="play" data-v="skate">스케이트보드</button><button data-k="play" data-v="swing">줄타기</button><button data-k="play" data-v="run">달리기</button></div><button id="shut" hidden>닫기</button></div>
