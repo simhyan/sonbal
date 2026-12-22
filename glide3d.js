@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeProps, makeHeaven, makeWeather, vec, tint, cap } from './mapkit.js?v=129';
+import { makeProps, makeHeaven, makeWeather, vec, tint, cap } from './mapkit.js?v=130';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), UP = new V3(0, 1, 0), FW = new V3(0, 0, 1), t1 = new V3(), t2 = new V3(), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4();
@@ -20,12 +20,12 @@ export async function makeSky(canvas, K = null) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setScissorTest(true); renderer.autoClear = false; renderer.setClearColor(HAZE, 1);
   const scene = new THREE.Scene(), TL = new THREE.TextureLoader(), GL = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), rep = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
-  const tex = async (n, color = true) => { const t = await TL.loadAsync(n); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const tex = async (n, color = true) => { const t = await TL.loadAsync(n); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; };
   const WHO = ['Male_Child_01', 'Female_Child_01', 'Male_Child_02', 'Sports_Male_04'];
   const [groundN, trees, bush, grass, alp, rock, ...men] = await Promise.all([tex('court/ground_n.webp', false), tex('luge/trees.webp?v=2'), tex('luge/bush.webp?v=2'), tex('luge/grass.webp?v=2'), tex('glide/alp.webp'), tex('glide/rock.webp?v=2'), ...WHO.map(n => GL.loadAsync(`court/${n}.low.glb`).then(g => g.scene))]);
   [groundN, grass, alp, rock].forEach(rep);
   const mesh = (geo, mat, x = 0, y = 0, z = 0, o = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); o.add(m); return m; };
-  const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; };
   let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * R();
 
   // ── 빛과 하늘 ── 짙은 파란 하늘에 뭉게구름. 한 번만 그려서 쓴다
@@ -197,7 +197,7 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,smoothstep(${F0.toFixed(1)},${F1.toFi
     resize(w, h) { W = w; H = h; renderer.setPixelRatio(1); renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false); },
     render(m, s, W1, H1, real) {
       if (m !== world) reset(m); if (W1 !== W || H1 !== H) this.resize(W1, H1); const dt = last ? clamp(real - last, 0, 0.1) : 0.03; last = real; uT.value = real % 1000; wetN.offset.set(real * 0.02 % 1, real * 0.035 % 1);
-      if (!fixed) { seen += dt; slow++; if (seen > 3) { const ms = seen / slow; if (was && ms > was * 0.88) { ratio = old; fixed = true; this.resize(W, H); } else if (ms > 0.036 && ratio > 0.55) { was = ms; old = ratio; ratio *= 0.8; this.resize(W, H); } else was = 0; seen = slow = 0; } }
+      if (!fixed) { seen += dt; slow++; if (seen > 3) { const ms = seen / slow; if (was && ms > was * 0.88) { ratio = old; fixed = true; this.resize(W, H); } else if (ms > 0.036 && W * ratio > 1300) { was = ms; old = ratio; ratio *= 0.8; this.resize(W, H); } else was = 0; seen = slow = 0; } }
       const lead = Math.max(...m.a.map(a => a.s)); crew.forEach((P, i) => { const on = i < m.n || i > 1; P.g.visible = P.shade.visible = on; }); m.a.forEach((a, i) => { place(crew[i], a, s, dt); if (m.go && !a.done && a.alt < 3.6) { const wet = T.lake(a.s); if (wet || Math.random() < 0.5) puff(a, wet ? 1 : 0, wet ? 4 : 1); } });
       mates.forEach((q, i) => { const go = m.go ? s - m.t : 0, want = lead + 34 + i * 30 + Math.sin(go * 0.23 + i * 2) * 12; q.s = q.w === m ? mix(q.s, Math.min(want, T.LEN + 40), 1 - Math.exp(-dt * 1.2)) : want; q.w = m; const r = T.rings.findIndex(e => e.s > q.s), n = T.rings[r] || { d: i ? 10 : -10, h: 6 }, nd = (i ? 13 : -13) + n.d * 0.2, od = q.d; q.d = mix(q.d, nd, 1 - Math.exp(-dt * 0.6)); q.d = clamp(q.d, -T.gw(q.s, -1) + 2.5, T.gw(q.s, 1) - 2.5); q.steer = mix(q.steer, clamp((q.d - od) / (dt || 1) * 0.12 + Math.sin(go * 0.7 + i * 3) * 0.35, -1, 1), 0.1); q.h = mix(q.h, Math.max(n.h + 2, T.ground(q.s, q.d) - T.y(q.s) + 4), 1 - Math.exp(-dt)); q.hy = [0.6 + q.steer * 0.4, 0.6 - q.steer * 0.4]; place(crew[2 + i], q, s, dt); const on = q.s < T.LEN + 30; crew[2 + i].g.visible = on; if (!on) crew[2 + i].shade.visible = false; });
       m.a.forEach((a, i) => trail(crew[i], a, dt)); drift(dt); blow(dt); riverN.offset.y -= dt * 0.9; spray.material.uniforms.H.value = smokeP.material.uniforms.H.value = H * ratio * 0.8; const w = Math.round(W * ratio), h = Math.round(H * ratio);

@@ -33,7 +33,7 @@ export async function makeCourt(canvas, { Z, WIDE }) {
     const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = c1; g.fillRect(0, 0, 512, 512); let r = seed; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 260; i++) { const x = R() * 512, y = R() * 512, s = 20 + R() * 90, q = g.createRadialGradient(x, y, 0, x, y, s), w = R() < 0.5 ? '255,255,255' : '0,10,20'; q.addColorStop(0, `rgba(${w},${0.008 + R() * 0.014})`); q.addColorStop(1, `rgba(${w},0)`); g.fillStyle = q; g.fillRect(x - s, y - s, s * 2, s * 2); }
     const im = g.getImageData(0, 0, 512, 512); for (let i = 0; i < im.data.length; i += 4) { const n = (R() - 0.5) * 15; im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } g.putImageData(im, 0, 0);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; return t;
   };
   const floor = (w, d, map, y, rep) => { map.repeat.set(...rep); const n = groundN.clone(); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.repeat.set(w / 1.6, d / 1.6); const m = mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map, normalMap: n, normalScale: new THREE.Vector2(0.28, 0.28), roughness: 0.88, metalness: 0 }), 0, y, 0); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; return m; };
   const SIDE = WIDE + 4.6, END = Z + 8.4; // 담장 자리
@@ -53,7 +53,7 @@ export async function makeCourt(canvas, { Z, WIDE }) {
   };
   const nc = document.createElement('canvas'); nc.width = nc.height = 128;
   { const g = nc.getContext('2d'); g.fillStyle = 'rgba(16,20,24,.16)'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#14181c'; g.lineWidth = 4.5; for (let i = 0; i <= 128; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } }
-  const nt = new THREE.CanvasTexture(nc); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.anisotropy = 8;
+  const nt = new THREE.CanvasTexture(nc); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.anisotropy = 16;
   mesh(strip(() => 0.03, top), new THREE.MeshBasicMaterial({ map: nt, transparent: true, side: THREE.DoubleSide, depthWrite: false })).renderOrder = 2;
   const tape = lam('#f1f2f3', { side: THREE.DoubleSide }); for (const z of [-0.012, 0.012]) mesh(strip(x => top(x) - 0.07, x => top(x) + 0.005, z), tape); only.push(box(0.05, 0.9, 0.02, tape, 0, 0.45, 0));
   const steel = lam('#20332b'), metal = lam('#8d969c'); for (const k of [-1, 1]) mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.07, 10), steel, k * NW, 0.53, 0).castShadow = true;
@@ -103,7 +103,7 @@ export async function makeCourt(canvas, { Z, WIDE }) {
 
   // 담장 가운데의 이름판
   const sc = document.createElement('canvas'); sc.width = 1024; sc.height = 128; { const g = sc.getContext('2d'); g.fillStyle = '#16382c'; g.fillRect(0, 0, 1024, 128); g.fillStyle = '#dfe9e4'; g.font = '800 66px "Pretendard Variable","Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('AR가족 게임', 512, 66); }
-  const sb = new THREE.CanvasTexture(sc); sb.colorSpace = THREE.SRGBColorSpace; sb.anisotropy = 8; for (const k of [-1, 1]) mesh(new THREE.PlaneGeometry(5.6, 0.7), new THREE.MeshLambertMaterial({ map: sb }), 0, 1.62, k * (END - 0.1)).rotation.y = k > 0 ? Math.PI : 0;
+  const sb = new THREE.CanvasTexture(sc); sb.colorSpace = THREE.SRGBColorSpace; sb.anisotropy = 16; for (const k of [-1, 1]) mesh(new THREE.PlaneGeometry(5.6, 0.7), new THREE.MeshLambertMaterial({ map: sb }), 0, 1.62, k * (END - 0.1)).rotation.y = k > 0 ? Math.PI : 0;
 
   // ── 사람 ──
   const X = new V3(1, 0, 0), UP = new V3(0, 1, 0), FW = new V3(0, 0, 1), t1 = new V3(), t2 = new V3(), t3 = new V3(), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4();
@@ -205,7 +205,7 @@ export async function makeCourt(canvas, { Z, WIDE }) {
     render(m, s, ballAt, n, W1, H1, real) {
       if (W1 !== W || H1 !== H) this.resize(W1, H1); const dt = last ? clamp(real - last, 0, 0.1) : 0.03; last = real;
       // 느리면 조금 흐리게 해 본다. 그래도 빨라지지 않으면(몸 인식 때문에 느린 것) 원래대로 되돌리고 그만둔다
-      if (!fixed) { seen += dt; slow++; if (seen > 3) { const ms = seen / slow; if (was && ms > was * 0.88) { ratio = old; fixed = true; this.resize(W, H); } else if (ms > 0.042 && ratio > 0.65) { was = ms; old = ratio; ratio *= 0.8; this.resize(W, H); } else was = 0; seen = slow = 0; } }
+      if (!fixed) { seen += dt; slow++; if (seen > 3) { const ms = seen / slow; if (was && ms > was * 0.88) { ratio = old; fixed = true; this.resize(W, H); } else if (ms > 0.042 && W * ratio > 1300) { was = ms; old = ratio; ratio *= 0.8; this.resize(W, H); } else was = 0; seen = slow = 0; } }
       const ps = [kids[0], m.a[1].cpu ? rival : kids[1]]; for (const p of [kids[1], rival]) p.g.visible = p === ps[1]; for (const p of [...kids, rival]) p.rk.visible = !foot && p.g.visible;
       const b = ballAt(s); ps.forEach((p, i) => { move(p, m.a[i], s, dt, b, Z + 0.42); feet[i].position.set(-m.a[i].x, 0.012, p.g.position.z + sgn(i) * 0.05); });
       uT.value = s; joy += ((m.phase === 'point' ? 1 : 0) - joy) * (1 - Math.exp(-dt * 5)); uJoy.value = joy;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeProps, makeHeaven, makeWeather, vec, tint as hue, cap, bloom, HASH, loadDetail, grain } from './mapkit.js?v=129';
+import { makeProps, makeHeaven, makeWeather, vec, tint as hue, cap, bloom, HASH, loadDetail, grain } from './mapkit.js?v=130';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), UP = new V3(0, 1, 0), FW = new V3(0, 0, 1), t1 = new V3(), t2 = new V3(), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4();
@@ -28,7 +28,7 @@ export async function makeRide(canvas, { HW, board = false, K = null }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true); renderer.autoClear = false;
   const scene = new THREE.Scene(), TL = new THREE.TextureLoader(), GL = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), rep = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
-  const tex = async (n, color = true) => { const t = await TL.loadAsync(n); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const tex = async (n, color = true) => { const t = await TL.loadAsync(n); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; };
   const WHO = ['Male_Child_01', 'Female_Child_01', 'Male_Adult_13', 'Female_Adult_01', 'Male_Child_02', 'Sports_Male_04'];
   const [groundN, trees, bush, grass, dirt, ...men] = await Promise.all([tex('court/ground_n.webp', false), tex('luge/trees.webp?v=2'), tex('luge/bush.webp?v=2'), tex('luge/grass.webp?v=2'), tex('luge/dirt.webp?v=2'), ...WHO.map(n => GL.loadAsync(`court/${n}.low.glb`).then(g => g.scene))]);
   await loadDetail(['asphalt', 'slab']); [groundN, grass, dirt].forEach(rep); const rock = board ? rep(await tex('glide/rock.webp?v=2')) : null;
@@ -37,7 +37,7 @@ export async function makeRide(canvas, { HW, board = false, K = null }) {
   const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), SUN = new V3(); scene.add(hemi);
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.00038; sun.shadow.normalBias = 0.022; sun.shadow.radius = 2; Object.assign(sun.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 1, far: 40 }); scene.add(sun, sun.target);
   const mesh = (geo, mat, x = 0, y = 0, z = 0, o = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); o.add(m); return m; };
-  const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; };
   let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * R();
   const far = new THREE.Group(); scene.add(far);
   const fogRange = { value: new THREE.Vector2() }, haze = { value: new THREE.Color() };
@@ -381,7 +381,7 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,smoothstep(fogRange.x,fogRange.y,vF)*
     resize(w, h) { W = w; H = h; renderer.setPixelRatio(1); renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false); },
     render(m, s, W1, H1, real) {
       if (m !== world) reset(m); if (W1 !== W || H1 !== H) this.resize(W1, H1); const dt = last ? clamp(real - last, 0, 0.1) : 0.03; last = real; uT.value = real % 1000; padT.offset.y = -(real * 1.6) % 1; bob.forEach((w, i) => { w.position.y = w.userData.y ||= w.position.y; w.position.y = w.userData.y + Math.sin(real * 6 + i) * 0.3; }); haloM.opacity = 0.42 + 0.22 * Math.sin(real * 9);
-      if (!fixed) { seen += dt; slow++; if (seen > 3) { const ms = seen / slow; if (was && ms > was * 0.88) { ratio = old; fixed = true; this.resize(W, H); } else if (ms > 0.036 && ratio > 0.55) { was = ms; old = ratio; ratio *= 0.8; this.resize(W, H); } else was = 0; seen = slow = 0; } } // 느리면 조금 흐리게
+      if (!fixed) { seen += dt; slow++; if (seen > 3) { const ms = seen / slow; if (was && ms > was * 0.88) { ratio = old; fixed = true; this.resize(W, H); } else if (ms > 0.036 && W * ratio > 1300) { was = ms; old = ratio; ratio *= 0.8; this.resize(W, H); } else was = 0; seen = slow = 0; } } // 느리면 조금 흐리게
       const me = m.a.filter(a => a.human), map = m.n > 1 ? [0, 1, 2, 3, 4, 5] : [0, 2, 3, 4, 5, 1];
       m.a.forEach((a, i) => { const P = crew[map[i]], near = me.some(b => a.s - b.s > -6 && a.s - b.s < 150); P.g.visible = near; if (near) { place(P, a, s, dt); const hot = s - a.boost < 1 + a.lv * 0.35; P.fire.forEach((f, q) => { f.visible = hot; f.scale.set(board ? 0.45 : 1, board ? 0.45 : 1, (board ? 0.2 : 0) + 0.7 * (board ? 0.6 : 1) + 0.5 * Math.abs(Math.sin(s * 43 + q))); }); if (board) { stance(P, a, s, dt); return; } P.glove.value.set(...a.hands.map(h => a.human ? (s - h < 0.6 ? 1 : 0.5) : 0)); if (P.st === 9 || me.some(b => a.s - b.s < 45)) steer(P, clamp(a.steer, -1, 1)); } });
       const w = Math.round(W * ratio), h = Math.round(H * ratio);
