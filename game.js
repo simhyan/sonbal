@@ -3,10 +3,10 @@ import * as mine from './mymusic.js?v=130';
 import { makeTennis, Z, WIDE } from './tennis.js?v=130';
 import { makeLuge, HW } from './luge.js?v=130';
 import { makeGlide } from './glide.js?v=130';
-import { makeRideSound } from './ridesound.js?v=132';
+import { makeRideSound } from './ridesound.js?v=137';
 import { makeSkate, HW as BW } from './skate.js?v=130';
 import { makeSwing } from './swing.js?v=130';
-import { makeRun } from './run.js?v=132';
+import { makeRun } from './run.js?v=137';
 import { loadPose, openCamera, track, setCount } from './pose.js?v=130';
 import { MORE } from './maps/list.js?v=130';
 
@@ -315,7 +315,7 @@ const MAPS = { // 놀이마다 고를 수 있는 맵: [이름표, 이름, 파일
 for (const [play, id, name, file] of MORE) MAPS[play].push([id, name, file]);
 const RND = { pick: {}, used: {} }, reroll = p => { const l = MAPS[p]; let q; do q = l[Math.random() * l.length | 0][0]; while (l.length > 1 && q === RND.pick[p]); RND.pick[p] = q; RND.used[p] = false; };
 const roll = p => { if (mode.maps[p] !== 'rand') return; if (!RND.pick[p] || RND.used[p]) reroll(p); RND.used[p] = true; }; // 랜덤이면 판마다 다른 맵
-const mapOf = p => { if (mode.maps[p] === 'rand' && !RND.pick[p]) reroll(p); const k = mode.maps[p] === 'rand' ? RND.pick[p] : mode.maps[p]; return MAPS[p]?.find(q => q[0] === k) || MAPS[p]?.[0]; }, PLAYS = { luge: ['gl2', './luge3d.js?v=130', (k, c, K) => k.makeRide(c, { HW, K })], glide: ['gl3', './glide3d.js?v=130', (k, c, K) => k.makeSky(c, K)], skate: ['gl4', './luge3d.js?v=130', (k, c, K) => k.makeRide(c, { HW: BW, board: true, K })], run: ['gl6', './run3d.js?v=132', (k, c) => k.makeTrail(c)], swing: ['gl5', './swing3d.js?v=130', (k, c, K) => k.makeTown(c, K)] };
+const mapOf = p => { if (mode.maps[p] === 'rand' && !RND.pick[p]) reroll(p); const k = mode.maps[p] === 'rand' ? RND.pick[p] : mode.maps[p]; return MAPS[p]?.find(q => q[0] === k) || MAPS[p]?.[0]; }, PLAYS = { luge: ['gl2', './luge3d.js?v=130', (k, c, K) => k.makeRide(c, { HW, K })], glide: ['gl3', './glide3d.js?v=130', (k, c, K) => k.makeSky(c, K)], skate: ['gl4', './luge3d.js?v=130', (k, c, K) => k.makeRide(c, { HW: BW, board: true, K })], run: ['gl6', './run3d.js?v=137', (k, c) => k.makeTrail(c)], swing: ['gl5', './swing3d.js?v=130', (k, c, K) => k.makeTown(c, K)] };
 const V3D = { luge: {}, glide: {}, skate: {}, swing: {}, run: {} }, nowRide = () => swing ? 'swing' : glide ? 'glide' : jog ? 'run' : board ? 'skate' : 'luge';
 function loadMap(p) {
   const o = V3D[p], [el, src, make] = PLAYS[p], q = mapOf(p) || [], id = q[2] ? q[0] : 'base'; if (o.id === id && o.wait) return o.wait;
@@ -844,7 +844,7 @@ if (SIM !== null) {
       const ox = wide() ? me.simX || 0 : 0, put = (i, x, y) => { lm[i] = sit || wide() ? { x: me.body.x + x * me.body.T, y: me.body.y + y * me.body.T, v: 1 } : { x: at + x * 0.2, y: 0.53 + y * 0.2, v: 1 }; };
       put(0, ox, -1.6); put(11, ox - 0.35, -1); put(12, ox + 0.35, -1); put(23, ox - 0.2, 0); put(24, ox + 0.2, 0); tgt.forEach((q, j) => { const s = [[ox - 0.35, -1], [ox + 0.35, -1], [ox - 0.2, 0], [ox + 0.2, 0]][j]; put(j < 2 ? 13 + j : 23 + j, (q[0] + s[0]) / 2, (q[1] + s[1]) / 2); });
       tgt.forEach((q, j) => (j < 2 ? [15 + j, 17 + j, 19 + j] : [25 + j, 29 + j]).forEach(i => put(i, q[0], q[1]))); if (bq) { const lo = bq[2] > 0.02 ? (0.15 + bq[2] * 0.75) * 0.78 : 0, th = Math.sign(bq[1]) * (Math.abs(bq[1]) * 0.34 + 0.05) / 1.15, c = Math.cos(th), q = Math.sin(th), T = 1 - lo * 0.3, dy = lo * 0.7, pt = (x, y) => [x * c + y * q, dy - y * c + x * q]; put(0, ...pt(0, T + 0.6)); put(11, ...pt(-0.35, T)); put(12, ...pt(0.35, T)); put(23, -0.2, dy); put(24, 0.2, dy); } else if (board && state === 'grip' && me.i === window.simIdle) put(0, 0, -9);
-      if (jq) { const J = me.simJ ||= { x: 0, hop: -9 }; J.x += clamp(jq.lane * 0.64 - J.x, -0.1, 0.1); if (jq.hop && now - J.hop > 700) J.hop = now; const ht = (now - J.hop) / 450, dy = jq.low ? 0.55 : ht < 1 ? -Math.sin(ht * Math.PI) * 0.5 : 0, sw = Math.sin(now / 1000 * (window.simRun ?? 9)) * (window.simRun === 0 ? 0 : 1), X = J.x; // 달리기: 옆으로 옮기고, 뛰고, 숙이고, 팔다리를 번갈아 흔든다
+      if (jq) { const J = me.simJ ||= { x: 0, hop: -9 }; J.x += clamp(jq.lane * 0.72 - J.x, -0.1, 0.1); if (jq.hop && now - J.hop > 700) J.hop = now; const ht = (now - J.hop) / 450, dy = jq.low ? 0.55 : ht < 1 ? -Math.sin(ht * Math.PI) * 0.5 : 0, sw = Math.sin(now / 1000 * (window.simRun ?? 9)) * (window.simRun === 0 ? 0 : 1), X = J.x; // 달리기: 옆으로 옮기고, 뛰고, 숙이고, 팔다리를 번갈아 흔든다
         put(0, X, dy - 1.6); put(11, X - 0.35, dy - 1); put(12, X + 0.35, dy - 1); put(23, X - 0.2, dy); put(24, X + 0.2, dy); put(13, X - 0.42, dy - 0.6); put(14, X + 0.42, dy - 0.6); put(15, X - 0.45, dy - 0.3 + sw * 0.25); put(16, X + 0.45, dy - 0.3 - sw * 0.25); put(25, X - 0.2, 0.8 - Math.max(0, sw) * 0.3); put(26, X + 0.2, 0.8 - Math.max(0, -sw) * 0.3); put(27, X - 0.2, 1.6 - Math.max(0, sw) * 0.4); put(28, X + 0.2, 1.6 - Math.max(0, -sw) * 0.4); }
       list.unshift(lm); // 일부러 순서를 뒤집어 준다
     });

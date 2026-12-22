@@ -2,7 +2,7 @@
 // 긴 쪽 3840점(4K)까지 그리고, 느리면 스스로 낮춘다
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { LANE } from './run.js?v=132';
+import { LANE } from './run.js?v=137';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), DIR = 'run/', VER = '?v=1';
 const SEE = 150, LOOP = 176, GROUND = 8; // 보이는 거리, 숲이 되풀이되는 길이, 땅 무늬가 맞물리는 길이(미터)
 
@@ -10,7 +10,7 @@ export async function makeTrail(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.setScissorTest(true); renderer.autoClear = false;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene(), HAZE = new THREE.Color('#c9d6c2'); scene.fog = new THREE.Fog(HAZE, 38, SEE + 12);
+  const scene = new THREE.Scene(), HAZE = new THREE.Color('#b9c9b2'); scene.fog = new THREE.Fog(HAZE, 30, SEE);
   const ANISO = renderer.capabilities.getMaxAnisotropy(), TL = new THREE.TextureLoader(), GL = new GLTFLoader();
   const tex = (name, color) => TL.loadAsync(DIR + name + '.webp' + VER).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; });
   const pbr = async (name, rx, ry, extra = {}) => { const [map, normalMap, arm] = await Promise.all([tex(name + '_diff', true), tex(name + '_nor'), tex(name + '_arm')]); for (const t of [map, normalMap, arm]) t.repeat.set(rx, ry); return new THREE.MeshStandardMaterial({ map, normalMap, aoMap: arm, roughnessMap: arm, roughness: 1, metalness: 0, ...extra }); };
@@ -51,17 +51,16 @@ export async function makeTrail(canvas) {
   const whole = parts => { const box = new THREE.Box3(); for (const p of parts) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); } const c = box.getCenter(new THREE.Vector3()); for (const p of parts) { p.geo.translate(-c.x, -box.min.y, -c.z); bend(p.mat); } return { parts, size: box.getSize(new THREE.Vector3()) }; };
   const side = () => (R() < 0.5 ? -1 : 1);
   // 굵은 나무 줄기: 길 가까이에 진짜 원기둥으로 세운다
-  bend(barkM); barkM.envMapIntensity = 0.5; const trunkG = new THREE.CylinderGeometry(0.34, 0.5, 30, 18, 1, true), trunks = []; trunkG.translate(0, 15, 0);
+  bend(barkM); barkM.envMapIntensity = 0.5; const TH = 12, trunkG = new THREE.CylinderGeometry(0.3, 0.5, TH, 18, 1, true), trunks = []; trunkG.translate(0, TH / 2, 0);
   for (let z = 0; z < LOOP; z += 4.4) for (const sd of [-1, 1]) { if (R() < 0.22) continue; trunks.push([sd * rnd(LANE * 1.5 + 2.1, 7.5), -0.3, -z - rnd(0, 4), rnd(0, 6), rnd(0.7, 1.45), rnd(0.8, 1.1), rnd(-0.03, 0.03)]); }
-  for (let i = 0; i < 90; i++) trunks.push([side() * rnd(8, 34), -0.3, -rnd(0, LOOP), rnd(0, 6), rnd(0.7, 1.7), 1, rnd(-0.04, 0.04)]);
+  for (let i = 0; i < 150; i++) trunks.push([side() * rnd(8, 52), -0.3, -rnd(0, LOOP), rnd(0, 6), rnd(0.7, 1.7), 1, rnd(-0.04, 0.04)]);
   put(trunkG, barkM, trunks, { shadow: true });
-  // 잎이 달린 나무: 사진으로 찍은 나무 그림을 세운다. 길이 곧아서 늘 눈을 향한다
-  for (const [T, n, far] of [[firsT, 4, 0], [treesT, 4, 1]]) { if (!T) continue; for (let c = 0; c < n; c++) {
-    const g = new THREE.PlaneGeometry(1, 2); g.translate(0, 1, 0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (c + uv.getX(i)) / n);
-    const mat = bend(new THREE.MeshBasicMaterial({ map: T, alphaTest: 0.42, side: THREE.DoubleSide, color: far ? '#c4cdb4' : '#b6c2a6' })), depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: T, alphaTest: 0.42 }), list = [];
-    for (let i = 0; i < (far ? 26 : 30); i++) { const h = far ? rnd(7, 11) : rnd(11, 17), x = side() * (far ? rnd(5.5, 40) : rnd(6.5, 44)); list.push([x, -0.2, -rnd(0, LOOP), 0, h, 1]); }
-    put(g, mat, list, { shadow: true, depth });
-  } }
+  // 잎: 사진으로 찍은 나무 그림. 길이 곧아서 늘 눈을 향한다. 줄기마다 위에 잎 덩이를 얹고, 먼 곳에는 나무를 통째로 세운다
+  const leafy = (T, n, c, v0, list, tint) => { const g = new THREE.PlaneGeometry(1, 1); g.translate(0, 0.5, 0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (c + uv.getX(i)) / n, v0 + uv.getY(i) * (1 - v0));
+    put(g, bend(new THREE.MeshBasicMaterial({ map: T, alphaTest: 0.42, side: THREE.DoubleSide, color: tint })), list, { shadow: true, depth: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: T, alphaTest: 0.42 }) }); };
+  const CELLS = []; if (treesT) for (let c = 0; c < 4; c++) CELLS.push([treesT, c, 0.1]); if (firsT) for (const c of [2, 3]) CELLS.push([firsT, c, 0.1]);
+  CELLS.forEach(([T, c, v0], k) => { const list = []; trunks.forEach((t, i) => { if (i % CELLS.length !== k) return; const top = TH * t[4] * t[5], w = rnd(7.5, 10.5), sy = rnd(1.6, 1.9); list.push([t[0] + rnd(-0.3, 0.3), top - w * sy * 0.36, t[2] + 0.05, 0, w, sy]); }); leafy(T, 4, c, v0, list, '#b9c6a8'); });
+  for (const [T, far] of [[firsT, 0], [treesT, 1]]) { if (!T) continue; for (let c = 0; c < 4; c++) { const list = []; for (let i = 0; i < 26; i++) { const h = far ? rnd(9, 14) : rnd(14, 22); list.push([side() * rnd(far ? 9 : 11, 58), -0.2, -rnd(0, LOOP), 0, h * 0.5, 2]); } leafy(T, 4, c, 0, list, far ? '#b4c0a4' : '#a9b79a'); } }
   // 길가의 고사리·이끼 낀 돌·그루터기
   const ferns = fernP.map(base), moss = mossP.map(base), stump = base(stumpP[0]);
   for (const f of ferns) { f.mat.side = THREE.DoubleSide; f.mat.alphaTest ||= 0.5; f.mat.transparent = false; const k = 1 / Math.max(f.size.x, f.size.z), list = []; for (let i = 0; i < 46; i++) list.push([side() * rnd(LANE * 1.5 + 0.7, i < 34 ? 6 : 13), -0.02, -rnd(0, LOOP), rnd(0, 6), k * rnd(0.9, 1.7), rnd(0.8, 1.2)]); put(f.geo, f.mat, list); }
@@ -73,25 +72,27 @@ export async function makeTrail(canvas) {
   const tapeM = bend(new THREE.MeshStandardMaterial({ color: '#ff6a00', emissive: '#ff5a00', emissiveIntensity: 0.9, roughness: 0.6 })), tape = (r, x) => { const q = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 8, 28), tapeM); q.rotation.y = Math.PI / 2; q.position.x = x; q.frustumCulled = false; return q; };
   const sign = (kind, color) => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.translate(256, 256); g.beginPath(); g.arc(0, 0, 236, 0, 7); g.fillStyle = color; g.fill(); g.lineWidth = 26; g.strokeStyle = '#fff'; g.stroke(); if (kind === 'down') g.rotate(Math.PI);
     g.beginPath(); g.moveTo(0, -150); g.lineTo(136, -6); g.lineTo(50, -6); g.lineTo(50, 142); g.lineTo(-50, 142); g.lineTo(-50, -6); g.lineTo(-136, -6); g.closePath(); g.fillStyle = '#fff'; g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; return bend(new THREE.MeshBasicMaterial({ map: t, transparent: true, fog: false, toneMapped: false, depthWrite: false })); };
+  const stripe = document.createElement('canvas'); stripe.width = 64; stripe.height = 256; { const g = stripe.getContext('2d'); for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#ff5a00'; g.fillRect(0, i * 64, 64, 64); } } const stripeT = new THREE.CanvasTexture(stripe); stripeT.colorSpace = THREE.SRGBColorSpace;
+  const postM = bend(new THREE.MeshStandardMaterial({ map: stripeT, emissiveMap: stripeT, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.7 })), post = (x, h) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, h, 12), postM); q.position.set(x, h / 2, 0); q.castShadow = true; q.frustumCulled = false; return q; }; // 멀리서도 보이는 줄무늬 말뚝
   const signG = new THREE.PlaneGeometry(1.5, 1.5), upM = sign('up', '#22c55e'), downM = sign('down', '#0a84ff'), board = m => { const q = new THREE.Mesh(signG, m); q.frustumCulled = false; q.renderOrder = 5; return q; };
-  const log = whole(logP), ra = whole(rockA), rb = whole(rockB), barrel = whole(barrelP); barkM.side = THREE.FrontSide;
+  for (const p of logP) p.mat.color.setScalar(2.1); for (const p of [...rockA, ...rockB]) p.mat.color.setScalar(1.5); const log = whole(logP), ra = whole(rockA), rb = whole(rockB), barrel = whole(barrelP); barkM.side = THREE.FrontSide;
   const fitTo = (o, grp, want, axis) => { grp.scale.setScalar(want / o.size[axis]); return grp; }, group = (o, shadow) => { const g = new THREE.Group(); for (const p of o.parts) g.add(mesh(p, shadow)); return g; };
   const pools = { jump: [], duck: [], rockA: [], rockB: [], barrel: [] }, obst = new THREE.Group(); scene.add(obst);
   const logLong = log.size.x >= log.size.z ? 'x' : 'z', beamG = new THREE.CylinderGeometry(0.27, 0.33, LANE * 3 + 3.4, 20, 1, false), capM = bend(new THREE.MeshStandardMaterial({ color: '#c9a878', roughness: 0.9 })); beamG.rotateZ(Math.PI / 2);
   const beamM = barkM.clone(); for (const k of ['map', 'normalMap', 'aoMap', 'roughnessMap']) { beamM[k] = barkM[k].clone(); beamM[k].repeat.set(1.5, 4); beamM[k].needsUpdate = true; } bend(beamM);
   for (let i = 0; i < 3; i++) { // 통나무(뛰어넘기)
     const g = new THREE.Group(), body = fitTo(log, group(log), LANE * 3 + 1.6, logLong); if (logLong === 'z') body.rotation.y = Math.PI / 2; const thick = log.size.y * body.scale.x, lift = Math.max(0, 0.5 - thick); body.position.y = lift * 0.5; body.scale.y *= Math.max(1, 0.5 / thick); body.scale[logLong === 'z' ? 'x' : 'z'] *= Math.max(1, 0.5 / thick);
-    const b = board(upM); b.position.y = 2.75; g.add(body, b, tape(0.3, -LANE), tape(0.3, LANE)); g.children[2].position.y = g.children[3].position.y = 0.27; g.userData.sign = b; g.visible = false; obst.add(g); pools.jump.push(g);
+    const b = board(upM); b.position.y = 2.75; g.add(body, b); for (const sd of [-1, 1]) g.add(post(sd * (LANE * 1.5 + 0.45), 1.15)); g.userData.sign = b; g.visible = false; obst.add(g); pools.jump.push(g);
   }
   for (let i = 0; i < 3; i++) { // 걸친 나무(숙이기): 양쪽 바위 위에 큰 줄기가 얹혀 있다
     const g = new THREE.Group(), beam = new THREE.Mesh(beamG, [beamM, capM, capM]); beam.position.y = 1.58; beam.rotation.z = 0.03; beam.castShadow = beam.receiveShadow = true; beam.frustumCulled = false; g.add(beam);
-    for (const sd of [-1, 1]) { const r = fitTo(sd < 0 ? ra : rb, group(sd < 0 ? ra : rb), 1.42, 'y'); r.position.set(sd * (LANE * 1.5 + 1.25), -0.05, 0); r.rotation.y = i * 2 + sd; g.add(r); const t = tape(0.34, sd * LANE); t.position.y = 1.58; g.add(t); }
+    for (const sd of [-1, 1]) { const o = sd < 0 ? ra : rb, r = group(o), X = sd * (LANE * 1.5 + 1.05); r.scale.setScalar(Math.min(0.8 / o.size.y, 1.3 / Math.max(o.size.x, o.size.z))); r.position.set(X + sd * 0.55, -0.05, 0.2); r.rotation.y = i * 2 + sd; const p = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 1.9, 16), beamM); p.position.set(X, 0.95, 0); p.castShadow = p.receiveShadow = true; p.frustumCulled = false; g.add(r, p, post(sd * (LANE * 1.5 + 0.45), 1.25)); const t = tape(0.345, sd * LANE * 0.5); t.position.y = 1.58; g.add(t); }
     const b = board(downM); b.position.y = 2.95; g.add(b); g.userData.sign = b; g.visible = false; obst.add(g); pools.duck.push(g);
   }
   for (let i = 0; i < 8; i++) for (const [k, o] of [['rockA', ra], ['rockB', rb]]) { const g = new THREE.Group(), r = group(o); r.scale.setScalar(Math.min(1.75 / o.size.y, (LANE * 0.98) / Math.min(o.size.x, o.size.z))); g.add(r); g.userData.turn = Math.max(o.size.x, o.size.z) === o.size.x ? Math.PI / 2 : 0; g.visible = false; obst.add(g); pools[k].push(g); }
   for (let i = 0; i < 8; i++) { const g = new THREE.Group(), k = 0.98 / barrel.size.y; for (const [x, y, z, rz] of [[-0.36, 0, 0.1, 0], [0.36, 0, -0.08, 0], [0, 0.98, 0, 0]]) { const b = group(barrel); b.scale.setScalar(k); b.position.set(x, y, z); b.rotation.y = x * 7 + i; g.add(b); } g.visible = false; obst.add(g); pools.barrel.push(g); }
   // 별: 멀리서도 보이게 크고 빛나게
-  const starS = new THREE.Shape(); for (let i = 0; i < 10; i++) { const an = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.17 : 0.38; starS[i ? 'lineTo' : 'moveTo'](Math.cos(an) * r, Math.sin(an) * r); } starS.closePath();
+  const starS = new THREE.Shape(); for (let i = 0; i < 10; i++) { const an = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.14 : 0.31; starS[i ? 'lineTo' : 'moveTo'](Math.cos(an) * r, Math.sin(an) * r); } starS.closePath();
   const starG = new THREE.ExtrudeGeometry(starS, { depth: 0.09, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.035, bevelSegments: 2 }); starG.translate(0, 0, -0.045);
   const NSTAR = 56, stars = new THREE.InstancedMesh(starG, bend(new THREE.MeshStandardMaterial({ color: '#ffd21f', emissive: '#ffae00', emissiveIntensity: 0.75, metalness: 0.85, roughness: 0.25 })), NSTAR); stars.frustumCulled = false; stars.castShadow = true; scene.add(stars);
   // 도착 문
@@ -108,7 +109,7 @@ export async function makeTrail(canvas) {
     const used = { jump: 0, duck: 0, rockA: 0, rockB: 0, barrel: 0 }; for (const k in pools) for (const g of pools[k]) g.visible = false;
     for (let j = Math.max(0, a.next - 2); j < T.obs.length; j++) { const o = T.obs[j]; if (o.s > a.s + SEE) break; if (o.s < a.s - 8) continue;
       if (o.kind === 'side') { o.block.forEach((b, k) => { if (!b) return; const kind = ['rockA', 'rockB', 'barrel', 'rockA'][(o.look + k) % 4], g = pools[kind][used[kind]++]; if (!g) return; g.visible = true; g.position.set((k - 1) * LANE, kind === 'barrel' ? 0 : -0.12, -o.s); g.rotation.y = kind === 'barrel' ? hash(o.s + k) * 6 : (g.userData.turn || 0) + (hash(o.s + k) < 0.5 ? Math.PI : 0); }); continue; }
-      const g = pools[o.kind][used[o.kind]++]; if (!g) continue; g.visible = true; g.position.set(0, 0, -o.s); g.rotation.y = o.kind === 'jump' && o.look % 2 ? Math.PI : 0; const b = g.userData.sign, near = o.s - a.s; b.rotation.y = -g.rotation.y; b.position.y = (o.kind === 'jump' ? 2.75 : 2.95) + Math.sin(real * 5 + o.s) * 0.12; b.visible = near > 1.5; b.scale.setScalar(clamp(0.9 + near / 45, 0.9, 2.4));
+      const g = pools[o.kind][used[o.kind]++]; if (!g) continue; g.visible = true; g.position.set(0, 0, -o.s); g.rotation.y = o.kind === 'jump' && o.look % 2 ? Math.PI : 0; const b = g.userData.sign, near = o.s - a.s; b.rotation.y = -g.rotation.y; b.position.y = (o.kind === 'jump' ? 2.75 : 2.95) + Math.sin(real * 5 + o.s) * 0.12; b.visible = near > 17; b.scale.setScalar(clamp(0.9 + near / 45, 0.9, 2.4));
     }
     let k = 0; for (let j = 0; j < T.coins.length && k < NSTAR; j++) { const c = T.coins[j]; if (c.s < a.s - 3) continue; if (c.s > a.s + SEE * 0.8) break; if (a.took.has(j)) continue; stars.setMatrixAt(k++, M4.compose(V.set(c.lane * LANE, c.y + Math.sin(real * 3 + c.s) * 0.06, -c.s), Q.setFromEuler(E.set(0, real * 2.6 + c.s * 0.4, 0)), S.set(1, 1, 1))); }
     stars.count = k; stars.instanceMatrix.needsUpdate = true;

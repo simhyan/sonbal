@@ -3,7 +3,7 @@
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const LANE = 1.5; // 줄 사이 거리
 const SPEED = { easy: 7.4, normal: 8.8, hard: 10.2 }, GAP = { easy: 2.9, normal: 2.3, hard: 1.85 }, SECS = 78, LOW = 0.45, FONT = '"Pretendard Variable","Malgun Gothic",sans-serif';
-const SIDE = 0.6, BACK = 0.3, HOP = 0.3; // 어깨너비의 몇 배를 옮기면 옆줄인지, 돌아오는 자리, 뛰어오른 것으로 치는 높이
+const SIDE = 0.7, BACK = 0.33, HOP = 0.3; // 어깨너비의 몇 배를 옮기면 옆줄인지, 돌아오는 자리, 뛰어오른 것으로 치는 높이
 
 // 장애물: jump 통나무(뛰어넘기), duck 걸친 나무(숙이기), side 바위·통(옆줄로). block: 막힌 줄(왼쪽·가운데·오른쪽)
 export function makeCourse(seed, level) {
@@ -13,12 +13,12 @@ export function makeCourse(seed, level) {
   while (s < LEN - base * 4) {
     const q = R(), kind = obs.length < 3 ? ['side', 'jump', 'duck'][obs.length] : q < 0.46 ? 'side' : q < 0.76 ? 'jump' : 'duck', o = { s, kind: kind === last && kind !== 'side' && R() < 0.6 ? 'side' : kind, block: [true, true, true], look: R() * 4 | 0 };
     if (o.kind === 'side') { // 한 줄이나 두 줄을 막는다. 열린 줄 가운데 하나로 별을 이어 준다
-      const two = obs.length > 4 && R() < (level === 'easy' ? 0.3 : 0.5), keep = two ? [R() * 3 | 0] : [0, 1, 2].filter(k => k !== (obs.length < 3 ? 1 : R() * 3 | 0)); o.block = [0, 1, 2].map(k => !keep.includes(k));
+      const two = obs.length > 4 && R() < (level === 'easy' ? 0.3 : 0.5), pick = obs.length < 3 ? 1 : R() * 3 | 0, keep = two ? [pick] : [0, 1, 2].filter(k => k !== pick); o.block = [0, 1, 2].map(k => !keep.includes(k));
       const near = keep.slice().sort((a, b) => Math.abs(a - 1 - lane) - Math.abs(b - 1 - lane) || R() - 0.5); lane = (two || R() < 0.6 ? near[0] : near[near.length - 1]) - 1;
     }
     o.lane = lane; obs.push(o); last = o.kind;
     const from = obs.length > 1 ? obs[obs.length - 2] : null, a = from ? from.s + 3 : s - gap * 0.8, n = Math.max(3, Math.min(7, Math.floor((s - a) / 2.2)));
-    for (let j = 0; j < n; j++) { const cs = s - (n - 1 - j) * 2.2 - (o.kind === 'side' ? 0 : 2.6); if (cs > a) coins.push({ s: cs, lane, y: 1 }); } // 다음 장애물의 열린 줄로 이끄는 별
+    for (let j = 0; j < n; j++) { const cs = s - (n - 1 - j) * 2.2 - (o.kind === 'side' ? 0 : 2.6); if (cs > a) coins.push({ s: cs, lane, y: 0.8 }); } // 다음 장애물의 열린 줄로 이끄는 별
     if (o.kind === 'jump') for (const [ds, y] of [[-1.1, 1.75], [0.2, 2.05], [1.5, 1.75]]) coins.push({ s: s + ds, lane, y });
     if (o.kind === 'duck') for (const ds of [-0.8, 0.8]) coins.push({ s: s + ds, lane, y: 0.62 });
     s += gap * (0.92 + R() * 0.42);
@@ -52,8 +52,8 @@ export function makeRun({ g, pill, text, size, sound, view }) { // view(): 입�
       a.low = clamp((-rise - 0.22) / 0.4, 0, 1);
       // 달리기: 두 발목·두 무릎·두 손목의 높이 차이가 얼마나 빨리 바뀌는지. 다리가 안 보이면 팔만 본다
       const pair = (i, j, k) => p[i].v > 0.5 && p[j].v > 0.5 ? (p[i].y - p[j].y) / b.u * k : null, raw = [pair(27, 28, 1), pair(25, 26, 1.2), pair(15, 16, 0.8), pair(13, 14, 1.1)], S = a.sig ||= { v: raw.map(q => q || 0), t: now, flip: 0 }, dt = clamp((now - S.t) / 1000, 0.008, 0.2); S.t = now;
-      let top = 0, lead = null; raw.forEach((q, k) => { if (q === null) return; const old = S.v[k]; S.v[k] += (q - old) * 0.55; top = Math.max(top, Math.abs(S.v[k] - old) / dt); if (lead === null) lead = S.v[k]; });
-      a.e += (Math.min(top, 5) - a.e) * (1 - Math.exp(-dt * 3.2)); a.pace = clamp((a.e - 0.3) / 1.15, 0, 1);
+      let top = 0, lead = null; raw.forEach((q, k) => { if (q === null) return; const old = S.v[k]; S.v[k] += (q - old) * 0.5; top = Math.max(top, Math.max(0, Math.abs(S.v[k] - old) - 0.015) / dt); if (lead === null) lead = S.v[k]; });
+      a.e += (Math.min(top, 5) - a.e) * (1 - Math.exp(-dt * 3.2)); a.pace = clamp((a.e - 0.6) / 1.3, 0, 1);
       if (lead !== null && Math.abs(lead) > 0.07 && Math.sign(lead) !== S.flip) { S.flip = Math.sign(lead); if (m.now - a.stepAt > 0.16) step1(a); }
     }
     a.seen = a.hands[0] = a.hands[1] = m.now;
@@ -85,7 +85,7 @@ export function makeRun({ g, pill, text, size, sound, view }) { // view(): 입�
         if (ok) { a.clear++; a.good = s; a.why = o.kind; if (o.kind !== 'side') { a.boost = s; sound(o.kind === 'duck' ? 'under' : 'over'); } else sound('pass'); } else { a.why = o.kind; bump(a); }
       }
     }
-    if (!a.done) for (let j = 0; j < T.coins.length; j++) { const c = T.coins[j]; if (c.s > a.s + 0.9) break; if (c.s < a.s - 0.8 || a.took.has(j) || Math.abs(c.lane * LANE - a.d) > 0.8) continue; if (c.y > 1.5 && a.y < 0.3) continue; a.took.add(j); a.coin++; a.streak = s - a.lastCoin < 1 ? a.streak + 1 : 0; a.lastCoin = s; sound('coin', a.streak); }
+    if (!a.done) for (let j = 0; j < T.coins.length; j++) { const c = T.coins[j]; if (c.s > a.s + 1.7) break; if (c.s < a.s - 0.8 || a.took.has(j) || Math.abs(c.lane * LANE - a.d) > 0.8) continue; if (c.y > 1.5 && a.y < 0.3) continue; a.took.add(j); a.coin++; a.streak = s - a.lastCoin < 1 ? a.streak + 1 : 0; a.lastCoin = s; sound('coin', a.streak); }
     if (!a.done && a.s >= T.LEN) { a.done = t; sound('goal', a.rank); }
   }
 
