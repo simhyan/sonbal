@@ -2,7 +2,7 @@
 // 긴 쪽 3840점(4K)까지 그리고, 느리면 스스로 낮춘다
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { LANE } from './run.js?v=137';
+import { LANE } from './run.js?v=138';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), DIR = 'run/', VER = '?v=1';
 const SEE = 150, LOOP = 176, GROUND = 8; // 보이는 거리, 숲이 되풀이되는 길이, 땅 무늬가 맞물리는 길이(미터)
 
@@ -27,10 +27,11 @@ export async function makeTrail(canvas) {
   ]);
 
   // ── 하늘과 빛 ── 진짜 하늘 사진으로 하늘과 둘레 빛을 만든다
-  skyT.colorSpace = THREE.SRGBColorSpace; skyT.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(skyT); pm.dispose(); scene.environment = env.texture; scene.environmentIntensity = 0.75;
+  skyT.colorSpace = THREE.SRGBColorSpace; skyT.mapping = THREE.EquirectangularReflectionMapping; const lit = document.createElement('canvas'); lit.width = 1024; lit.height = 512; { const g = lit.getContext('2d'); g.drawImage(skyT.image, 0, 0, 1024, 512); g.fillStyle = 'rgba(30,36,22,.85)'; g.fillRect(0, 262, 1024, 250); } const litT = new THREE.CanvasTexture(lit); litT.colorSpace = THREE.SRGBColorSpace; litT.mapping = THREE.EquirectangularReflectionMapping; // 둘레 빛의 아래쪽은 하늘이 아니라 어두운 숲 바닥
+  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(litT); pm.dispose(); litT.dispose(); scene.environment = env.texture; scene.environmentIntensity = 0.75;
   const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide, fog: false, depthWrite: false })); dome.material.map.mapping = THREE.UVMapping; dome.renderOrder = -9; dome.frustumCulled = false; dome.rotation.y = 2.2; scene.add(dome);
   const SUN = new THREE.Vector3(-0.42, 0.74, -0.52).normalize(), sun = new THREE.DirectionalLight('#fff0d2', 3.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 44, bottom: -30, near: 1, far: 220 }); sun.shadow.camera.updateProjectionMatrix(); scene.add(sun, sun.target, new THREE.HemisphereLight('#cfe2ff', '#4b4a2c', 0.55));
+  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 40, bottom: -14, near: 1, far: 220 }); sun.shadow.camera.updateProjectionMatrix(); scene.add(sun, sun.target, new THREE.HemisphereLight('#cfe2ff', '#4b4a2c', 0.55));
 
   // ── 땅 ── 넓은 숲 바닥 위에 가장자리가 흐트러진 흙길 한 줄
   const ground = new THREE.Group(); scene.add(ground); const GL_LEN = 400;
@@ -38,7 +39,7 @@ export async function makeTrail(canvas) {
   floorM.envMapIntensity = 0.5; plane(120, floorM, 0, 8);
   const edge = document.createElement('canvas'); edge.width = 256; edge.height = 512; { const c = edge.getContext('2d'), d = c.createImageData(256, 512); let s = 9; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, wob = Array.from({ length: 512 }, (_, y) => [0, 1].map(k => 0.5 * Math.sin(y / 512 * Math.PI * 2 * (3 + k * 2) + k * 2) + 0.35 * Math.sin(y / 512 * Math.PI * 2 * (11 + k * 6) + k)));
     for (let y = 0; y < 512; y++) for (let x = 0; x < 256; x++) { const e = x < 128 ? x + wob[y][0] * 9 : 255 - x + wob[y][1] * 9, a = clamp((e - 12) / 30 + (R() - 0.5) * 0.5, 0, 1); d.data.set([255, 255, 255, a * 255 | 0], (y * 256 + x) * 4); } c.putImageData(d, 0, 0); }
-  const edgeT = new THREE.CanvasTexture(edge); edgeT.wrapT = THREE.RepeatWrapping; edgeT.repeat.set(1, GL_LEN / GROUND / 2);
+  const edgeT = new THREE.CanvasTexture(edge); edgeT.wrapT = THREE.RepeatWrapping; edgeT.repeat.set(1, GL_LEN / GROUND);
   { const c = edge.getContext('2d').getImageData(0, 0, 256, 512), g2 = document.createElement('canvas'); g2.width = 256; g2.height = 512; const k = g2.getContext('2d'), d = k.createImageData(256, 512); for (let i = 0; i < 256 * 512; i++) { const v = c.data[i * 4 + 3]; d.data.set([v, v, v, 255], i * 4); } k.putImageData(d, 0, 0); edgeT.image = g2; }
   Object.assign(pathM, { alphaMap: edgeT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, envMapIntensity: 0.6 }); plane(LANE * 3 + 1.5, pathM, 0.012, 4).renderOrder = 1;
 
@@ -64,8 +65,8 @@ export async function makeTrail(canvas) {
   // 길가의 고사리·이끼 낀 돌·그루터기
   const ferns = fernP.map(base), moss = mossP.map(base), stump = base(stumpP[0]);
   for (const f of ferns) { f.mat.side = THREE.DoubleSide; f.mat.alphaTest ||= 0.5; f.mat.transparent = false; const k = 1 / Math.max(f.size.x, f.size.z), list = []; for (let i = 0; i < 46; i++) list.push([side() * rnd(LANE * 1.5 + 0.7, i < 34 ? 6 : 13), -0.02, -rnd(0, LOOP), rnd(0, 6), k * rnd(0.9, 1.7), rnd(0.8, 1.2)]); put(f.geo, f.mat, list); }
-  for (const p of moss) { const k = 1 / Math.max(p.size.x, p.size.z), list = []; for (let i = 0; i < 9; i++) list.push([side() * rnd(LANE * 1.5 + 0.9, 9), -0.05, -rnd(0, LOOP), rnd(0, 6), k * rnd(0.5, 1.5), 1]); put(p.geo, p.mat, list, { shadow: true }); }
-  { const k = 1 / Math.max(stump.size.x, stump.size.z), list = []; for (let i = 0; i < 7; i++) list.push([side() * rnd(LANE * 1.5 + 1.6, 10), -0.05, -rnd(0, LOOP), rnd(0, 6), k * rnd(1.1, 1.8), 1]); put(stump.geo, stump.mat, list, { shadow: true }); }
+  for (const p of moss) { const k = 1 / Math.max(p.size.x, p.size.z), list = []; for (let i = 0; i < 4; i++) list.push([side() * rnd(LANE * 1.5 + 0.9, 9), -0.05, -rnd(0, LOOP), rnd(0, 6), k * rnd(0.5, 1.5), 1]); put(p.geo, p.mat, list); }
+  { const k = 1 / Math.max(stump.size.x, stump.size.z), list = []; for (let i = 0; i < 3; i++) list.push([side() * rnd(LANE * 1.5 + 1.6, 10), -0.05, -rnd(0, LOOP), rnd(0, 6), k * rnd(1.1, 1.8), 1]); put(stump.geo, stump.mat, list); }
 
   // ── 장애물 ── 판마다 자리가 달라서, 몇 벌 만들어 두고 눈앞에 오는 것에 돌려 쓴다
   const mesh = (p, shadow = true) => { const q = new THREE.Mesh(p.geo, p.mat); q.castShadow = shadow; q.receiveShadow = true; q.frustumCulled = false; return q; };
@@ -75,16 +76,16 @@ export async function makeTrail(canvas) {
   const stripe = document.createElement('canvas'); stripe.width = 64; stripe.height = 256; { const g = stripe.getContext('2d'); for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#ff5a00'; g.fillRect(0, i * 64, 64, 64); } } const stripeT = new THREE.CanvasTexture(stripe); stripeT.colorSpace = THREE.SRGBColorSpace;
   const postM = bend(new THREE.MeshStandardMaterial({ map: stripeT, emissiveMap: stripeT, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.7 })), post = (x, h) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, h, 12), postM); q.position.set(x, h / 2, 0); q.castShadow = true; q.frustumCulled = false; return q; }; // 멀리서도 보이는 줄무늬 말뚝
   const signG = new THREE.PlaneGeometry(1.5, 1.5), upM = sign('up', '#22c55e'), downM = sign('down', '#0a84ff'), board = m => { const q = new THREE.Mesh(signG, m); q.frustumCulled = false; q.renderOrder = 5; return q; };
-  for (const p of logP) p.mat.color.setScalar(2.1); for (const p of [...rockA, ...rockB]) p.mat.color.setScalar(1.5); const log = whole(logP), ra = whole(rockA), rb = whole(rockB), barrel = whole(barrelP); barkM.side = THREE.FrontSide;
+  for (const p of logP) p.mat.color.setScalar(1.6); for (const p of [...rockA, ...rockB]) p.mat.color.setScalar(1.5); const log = whole(logP), ra = whole(rockA), rb = whole(rockB), barrel = whole(barrelP); barkM.side = THREE.FrontSide;
   const fitTo = (o, grp, want, axis) => { grp.scale.setScalar(want / o.size[axis]); return grp; }, group = (o, shadow) => { const g = new THREE.Group(); for (const p of o.parts) g.add(mesh(p, shadow)); return g; };
   const pools = { jump: [], duck: [], rockA: [], rockB: [], barrel: [] }, obst = new THREE.Group(); scene.add(obst);
   const logLong = log.size.x >= log.size.z ? 'x' : 'z', beamG = new THREE.CylinderGeometry(0.27, 0.33, LANE * 3 + 3.4, 20, 1, false), capM = bend(new THREE.MeshStandardMaterial({ color: '#c9a878', roughness: 0.9 })); beamG.rotateZ(Math.PI / 2);
   const beamM = barkM.clone(); for (const k of ['map', 'normalMap', 'aoMap', 'roughnessMap']) { beamM[k] = barkM[k].clone(); beamM[k].repeat.set(1.5, 4); beamM[k].needsUpdate = true; } bend(beamM);
-  for (let i = 0; i < 3; i++) { // 통나무(뛰어넘기)
+  for (let i = 0; i < 5; i++) { // 통나무(뛰어넘기)
     const g = new THREE.Group(), body = fitTo(log, group(log), LANE * 3 + 1.6, logLong); if (logLong === 'z') body.rotation.y = Math.PI / 2; const thick = log.size.y * body.scale.x, lift = Math.max(0, 0.5 - thick); body.position.y = lift * 0.5; body.scale.y *= Math.max(1, 0.5 / thick); body.scale[logLong === 'z' ? 'x' : 'z'] *= Math.max(1, 0.5 / thick);
     const b = board(upM); b.position.y = 2.75; g.add(body, b); for (const sd of [-1, 1]) g.add(post(sd * (LANE * 1.5 + 0.45), 1.15)); g.userData.sign = b; g.visible = false; obst.add(g); pools.jump.push(g);
   }
-  for (let i = 0; i < 3; i++) { // 걸친 나무(숙이기): 양쪽 바위 위에 큰 줄기가 얹혀 있다
+  for (let i = 0; i < 5; i++) { // 걸친 나무(숙이기): 양쪽 바위 위에 큰 줄기가 얹혀 있다
     const g = new THREE.Group(), beam = new THREE.Mesh(beamG, [beamM, capM, capM]); beam.position.y = 1.58; beam.rotation.z = 0.03; beam.castShadow = beam.receiveShadow = true; beam.frustumCulled = false; g.add(beam);
     for (const sd of [-1, 1]) { const o = sd < 0 ? ra : rb, r = group(o), X = sd * (LANE * 1.5 + 1.05); r.scale.setScalar(Math.min(0.8 / o.size.y, 1.3 / Math.max(o.size.x, o.size.z))); r.position.set(X + sd * 0.55, -0.05, 0.2); r.rotation.y = i * 2 + sd; const p = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 1.9, 16), beamM); p.position.set(X, 0.95, 0); p.castShadow = p.receiveShadow = true; p.frustumCulled = false; g.add(r, p, post(sd * (LANE * 1.5 + 0.45), 1.25)); const t = tape(0.345, sd * LANE * 0.5); t.position.y = 1.58; g.add(t); }
     const b = board(downM); b.position.y = 2.95; g.add(b); g.userData.sign = b; g.visible = false; obst.add(g); pools.duck.push(g);
@@ -94,7 +95,7 @@ export async function makeTrail(canvas) {
   // 별: 멀리서도 보이게 크고 빛나게
   const starS = new THREE.Shape(); for (let i = 0; i < 10; i++) { const an = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.14 : 0.31; starS[i ? 'lineTo' : 'moveTo'](Math.cos(an) * r, Math.sin(an) * r); } starS.closePath();
   const starG = new THREE.ExtrudeGeometry(starS, { depth: 0.09, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.035, bevelSegments: 2 }); starG.translate(0, 0, -0.045);
-  const NSTAR = 56, stars = new THREE.InstancedMesh(starG, bend(new THREE.MeshStandardMaterial({ color: '#ffd21f', emissive: '#ffae00', emissiveIntensity: 0.75, metalness: 0.85, roughness: 0.25 })), NSTAR); stars.frustumCulled = false; stars.castShadow = true; scene.add(stars);
+  const NSTAR = 56, stars = new THREE.InstancedMesh(starG, bend(new THREE.MeshStandardMaterial({ color: '#ffd21f', emissive: '#ffaa00', emissiveIntensity: 1.3, metalness: 0.45, roughness: 0.25, fog: false })), NSTAR); stars.frustumCulled = false; scene.add(stars);
   // 도착 문
   const gate = new THREE.Group(); { const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'); for (let y = 0; y < 4; y++) for (let x = 0; x < 16; x++) { g.fillStyle = (x + y) % 2 ? '#111' : '#fff'; g.fillRect(x * 64, y * 64, 64, 64); } g.fillStyle = '#ff3b30'; g.fillRect(232, 48, 560, 160); g.fillStyle = '#fff'; g.font = '800 120px "Pretendard Variable","Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('도착', 512, 134);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; const ban = new THREE.Mesh(new THREE.PlaneGeometry(LANE * 3 + 2.6, 1.7), bend(new THREE.MeshBasicMaterial({ map: t, toneMapped: false, side: THREE.DoubleSide }))); ban.position.y = 4.2; ban.frustumCulled = false; gate.add(ban);

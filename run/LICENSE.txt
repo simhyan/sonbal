@@ -1,0 +1,3 @@
+모델·재질·하늘 사진: Poly Haven (polyhaven.com), CC0. 2K를 webp로 바꿈.
+fern_02, rock_07, rock_09, tree_stump_01, dead_tree_trunk, wine_barrel_01, rock_moss_set_01, rocky_trail_02, forest_leaves_02, pine_bark
+sky.webp <- https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky

@@ -3,10 +3,10 @@ import * as mine from './mymusic.js?v=130';
 import { makeTennis, Z, WIDE } from './tennis.js?v=130';
 import { makeLuge, HW } from './luge.js?v=130';
 import { makeGlide } from './glide.js?v=130';
-import { makeRideSound } from './ridesound.js?v=137';
+import { makeRideSound } from './ridesound.js?v=138';
 import { makeSkate, HW as BW } from './skate.js?v=130';
 import { makeSwing } from './swing.js?v=130';
-import { makeRun } from './run.js?v=137';
+import { makeRun } from './run.js?v=138';
 import { loadPose, openCamera, track, setCount } from './pose.js?v=130';
 import { MORE } from './maps/list.js?v=130';
 
@@ -315,7 +315,7 @@ const MAPS = { // 놀이마다 고를 수 있는 맵: [이름표, 이름, 파일
 for (const [play, id, name, file] of MORE) MAPS[play].push([id, name, file]);
 const RND = { pick: {}, used: {} }, reroll = p => { const l = MAPS[p]; let q; do q = l[Math.random() * l.length | 0][0]; while (l.length > 1 && q === RND.pick[p]); RND.pick[p] = q; RND.used[p] = false; };
 const roll = p => { if (mode.maps[p] !== 'rand') return; if (!RND.pick[p] || RND.used[p]) reroll(p); RND.used[p] = true; }; // 랜덤이면 판마다 다른 맵
-const mapOf = p => { if (mode.maps[p] === 'rand' && !RND.pick[p]) reroll(p); const k = mode.maps[p] === 'rand' ? RND.pick[p] : mode.maps[p]; return MAPS[p]?.find(q => q[0] === k) || MAPS[p]?.[0]; }, PLAYS = { luge: ['gl2', './luge3d.js?v=130', (k, c, K) => k.makeRide(c, { HW, K })], glide: ['gl3', './glide3d.js?v=130', (k, c, K) => k.makeSky(c, K)], skate: ['gl4', './luge3d.js?v=130', (k, c, K) => k.makeRide(c, { HW: BW, board: true, K })], run: ['gl6', './run3d.js?v=137', (k, c) => k.makeTrail(c)], swing: ['gl5', './swing3d.js?v=130', (k, c, K) => k.makeTown(c, K)] };
+const mapOf = p => { if (mode.maps[p] === 'rand' && !RND.pick[p]) reroll(p); const k = mode.maps[p] === 'rand' ? RND.pick[p] : mode.maps[p]; return MAPS[p]?.find(q => q[0] === k) || MAPS[p]?.[0]; }, PLAYS = { luge: ['gl2', './luge3d.js?v=130', (k, c, K) => k.makeRide(c, { HW, K })], glide: ['gl3', './glide3d.js?v=130', (k, c, K) => k.makeSky(c, K)], skate: ['gl4', './luge3d.js?v=130', (k, c, K) => k.makeRide(c, { HW: BW, board: true, K })], run: ['gl6', './run3d.js?v=138', (k, c) => k.makeTrail(c)], swing: ['gl5', './swing3d.js?v=130', (k, c, K) => k.makeTown(c, K)] };
 const V3D = { luge: {}, glide: {}, skate: {}, swing: {}, run: {} }, nowRide = () => swing ? 'swing' : glide ? 'glide' : jog ? 'run' : board ? 'skate' : 'luge';
 function loadMap(p) {
   const o = V3D[p], [el, src, make] = PLAYS[p], q = mapOf(p) || [], id = q[2] ? q[0] : 'base'; if (o.id === id && o.wait) return o.wait;
