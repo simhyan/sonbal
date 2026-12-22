@@ -53,6 +53,7 @@ export function makeSwing({ g, pill, text, size, sound, view, hand }) { // view(
     a.n++;
     const both = a.n % 4 === 0 && !runSoon(a), side = -a.last, e = ONE[(a.n * 3 + m.seed) % 5], b = TWO[(a.n / 4 + m.seed) % 5 | 0]; a.mark = { both, side, t: m.now, q: both ? b.map(([sd, el, r]) => spot(sd, el, r)) : [spot(side, e[0], e[1])] };
   }
+  const diveMost = y => DIVE[m.level] * clamp(0.4 + y / 40, 0.4, 1); // 급강하 빠르기: 땅이 가까워지면(24m 아래) 망토를 편 듯 느려져 별을 잡을 틈이 더 생긴다
   const wallNear = (s, far) => m.track.walls.find(w => w.s > s && w.s < s + far); // 앞을 막은 벽이 가까이 있는가
   const runNear = a => { const R = m.track.runs.find(r => r.b !== a.ran && a.s > r.s0 - 62 && a.s + Math.max(a.v, m.base * 0.6) * 1.2 < r.s1 - 26); return R && a.y < 58 ? R : null; }; // 달릴 수 있는 옆 벽이 다가오는가
   const runSoon = a => m.track.runs.some(r => r.b !== a.ran && a.s > r.s0 - 290 && a.s < r.s0 - 5); // 달릴 벽이 곧 나온다: 그 위로 지나쳐 버리지 않게, 높이 솟는 두 손 표시와 급강하는 쉰다
@@ -109,12 +110,12 @@ export function makeSwing({ g, pill, text, size, sound, view, hand }) { // view(
       if (t > SECS) { a.mark = null; a.done = t; a.v = 0; sound('goal'); return; } if (!a.mark && a.air > 0.6) newMark(a);
     } else if (a.mode === 'land') { const w = a.land; w.t += dt; const u = Math.min(1, w.t / w.T); a.s = herm(w.s0, w.s1, w.v0, 2, w.T, u); a.y = Math.max(0, herm(w.y0, 0, w.vy0, -3, w.T, u)); a.d = mix(w.d0, a.home, u); a.v = (a.s - o.s) / dt; a.vy = (a.y - o.y) / dt; a.steer *= 1 - dt * 3; if (u >= 1) { a.done = t; a.y = 0; a.v = a.vy = 0; a.shake = 1; sound('goal'); } return; }
     else {
-      a.air += dt; a.vy -= m.g * (a.dive ? 2.3 : 1) * dt; if (a.dive) a.vy = Math.max(a.vy, -DIVE[m.level]); a.s += a.v * dt; a.y += a.vy * dt; a.d += (a.home - a.d) * (1 - Math.exp(-dt * 2)); a.steer *= Math.exp(-dt * 3); const low = m.now - a.fell < 2.5; a.v += (m.base * (low ? 0.6 : 0.92) - a.v) * (1 - Math.exp(-dt * 0.35));
+      a.air += dt; a.vy -= m.g * (a.dive ? 2.3 : 1) * dt; if (a.dive) a.vy = Math.max(a.vy, -diveMost(a.y)); a.s += a.v * dt; a.y += a.vy * dt; a.d += (a.home - a.d) * (1 - Math.exp(-dt * 2)); a.steer *= Math.exp(-dt * 3); const low = m.now - a.fell < 2.5; a.v += (m.base * (low ? 0.6 : 0.92) - a.v) * (1 - Math.exp(-dt * 0.35));
       if (a.y <= 0 && a.vy < 0) { a.y = 0; a.vy = 0; a.v = m.base * 0.4; a.combo = 0; a.pep *= 0.5; a.fell = a.roll = m.now; a.dive = a.soar = 0; if (a.mark?.dive) a.mark = null; a.shake = 1.4; a.mode = 'ground'; a.air = 0; sound('bump'); return; } // 손을 안 뻗으면 땅까지 떨어진다
       if (t > SECS) { a.mark = null; a.dive = a.soar = 0; const T = Math.max(1.8, a.y / 13 + Math.max(0, a.vy) / 14); a.mode = 'land'; a.land = { t: 0, T, s0: a.s, y0: a.y, d0: a.d, v0: a.v, vy0: a.vy, s1: a.s + a.v * T * 0.62 }; return; }
       if (a.mark?.dive && (a.vy < -14 || a.y < 34)) a.mark = null; // 급강하할 때를 놓쳤다
       if (!a.mark && a.air > 0.15) { // 놓자마자 다음 표시. 높이 솟았을 때는 꼭대기에서 급강하 표시가 먼저 나온다
-        if (!a.soar) { if (!a.dive || m.now - a.dive > 0.4) newMark(a); } else if (a.vy < 8) { const ok = a.soar === 1; a.soar = 0; if (ok && a.y > 42 && !wallNear(a.s, 170) && !runSoon(a)) a.mark = { both: true, dive: true, side: 0, t: m.now, q: [{ x: -0.3, y: -1.75 }, { x: 0.3, y: -1.75 }] }; } }
+        if (!a.soar) { if (!a.dive || m.now - a.dive > 0.25) newMark(a); } else if (a.vy < 8) { const ok = a.soar === 1; a.soar = 0; if (ok && a.y > 42 && !wallNear(a.s, 170) && !runSoon(a)) a.mark = { both: true, dive: true, side: 0, t: m.now, q: [{ x: -0.3, y: -1.75 }, { x: 0.3, y: -1.75 }] }; } }
     }
     for (const k of [0, 1]) if (!a.armed[k] && (!a.from?.[k] || Math.hypot(a.at[k].x - a.from[k].x, a.at[k].y - a.from[k].y) > 0.7)) a.armed[k] = true; // 손을 한 번 뗐다가 다시 뻗어야 한다
     if (a.mark?.wall) { if (a.s + a.v * 0.6 > a.mark.wall.s1 - 20) a.mark.wall = null; } else if (a.mark && !a.mark.climb && !a.mark.dive) wallMark(a); // 달릴 벽을 지나쳤으면 보통 별이 되고, 별이 떠 있을 때 달릴 벽이 다가오면 벽 표시로 바뀐다
