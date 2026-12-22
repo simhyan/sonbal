@@ -1,5 +1,5 @@
 import { LEAD_IN, chart } from './song.js?v=130';
-import { longSide, onQuality, mountBar } from './gq.js?v=140';
+import { longSide, onQuality, mountBar } from './gq.js?v=141';
 import * as mine from './mymusic.js?v=130';
 import { makeTennis, Z, WIDE } from './tennis.js?v=130';
 import { makeLuge, HW } from './luge.js?v=130';
@@ -55,7 +55,7 @@ function frameBody() { // 동작 방식은 아래쪽에 그림 띠가 있어서 
 let DROP = 1, slowT = 0, slowN = 0; // 4K가 버거운 기기에서 낮추는 몫
 let CAP = 1600; // 화면 긴 쪽 점 수. 뒤 카메라가 1080으로 들어오면 그만큼 선명하게 1920
 function resize() {
-  const d = Math.max(1, longSide() / Math.max(innerWidth, innerHeight)) * DROP; // 고른 화질만큼 그린다(긴 쪽 1920 · 2560 · 3840점). 느리면 스스로 낮춘다(입체 놀이는 입체 화면이 따로 낮춤)
+  const d = Math.max(.4, longSide() / Math.max(innerWidth, innerHeight)) * DROP; // 고른 화질만큼 그린다(긴 쪽 854 · 1280 · 1920 · 2560 · 3840점). 느리면 스스로 낮춘다(입체 놀이는 입체 화면이 따로 낮춤)
   W = cv.width = Math.round(innerWidth * d); H = cv.height = Math.round(innerHeight * d);
   PS.forEach((p, i) => { p.w = W / PS.length; p.x0 = i * p.w; p.cx = p.x0 + p.w / 2; });
   frameBody();

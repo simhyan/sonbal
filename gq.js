@@ -1,16 +1,21 @@
-// 모든 게임이 함께 쓰는 한 파일: 화질 세 단계(1080 · 2K · 4K), 전체화면(아이폰은 홈 화면에 추가 안내), 초대 QR
-// 고른 화질은 같은 주소의 모든 게임이 함께 쓴다(localStorage 'gq'). 처음에는 발열이 가장 적은 1080.
+// 모든 게임이 함께 쓰는 한 파일: 화질 다섯 단계(480 · 720 · 1080 · 2K · 4K), 전체화면(아이폰은 홈 화면에 추가 안내), 초대 QR
+// 고른 화질은 같은 주소의 모든 게임이 함께 쓴다(localStorage 'gq'). 처음에는 720.
 const KEY = 'gq';
 export const LEVELS = [
-  { k: '1080', name: '일반화질', tag: '1080', px: 1920 * 1080, long: 1920, note: '발열과 배터리 소모가 가장 적습니다' },
-  { k: '2k', name: '중화질', tag: '2K', px: 2560 * 1440, long: 2560, note: '선명함과 발열의 중간입니다' },
+  { k: '480', name: '저화질', tag: '480', px: 854 * 480, long: 854, note: '발열이 가장 적습니다. 화면은 흐릿합니다' },
+  { k: '720', name: '일반화질', tag: '720', px: 1280 * 720, long: 1280, note: '발열이 적고 볼 만합니다' },
+  { k: '1080', name: '중화질', tag: '1080', px: 1920 * 1080, long: 1920, note: '선명함과 발열의 중간입니다' },
+  { k: '2k', name: '고화질', tag: '2K', px: 2560 * 1440, long: 2560, note: '선명하지만 폰이 따뜻해집니다' },
   { k: '4k', name: '최고화질', tag: '4K', px: 3840 * 2160, long: 3840, note: '가장 선명하지만 폰이 뜨거워질 수 있습니다' },
 ];
+const at = k => LEVELS.findIndex(l => l.k === k);
 let cur = null; try { cur = localStorage.getItem(KEY) } catch { }
-if (!LEVELS.some(l => l.k === cur)) cur = '1080';
+if (at(cur) < 0) cur = '720';
+let top = LEVELS.length - 1;   // 이 게임이 낼 수 있는 가장 높은 화질(원래 4K로 그리지 않던 게임은 1080까지만)
 const subs = new Set(), fire = () => subs.forEach(f => { try { f(cur) } catch { } });
-export const quality = () => cur;
-export const level = () => LEVELS.find(l => l.k === cur);
+export const quality = () => level().k;
+export const level = () => LEVELS[Math.min(at(cur), top)];
+export const limitTo = k => { if (at(k) >= 0) top = at(k) };
 export const budget = () => level().px;          // 한 화면에 그릴 점 수 한도
 export const longSide = () => level().long;      // 긴 쪽 점 수 한도
 export const onQuality = f => (subs.add(f), () => subs.delete(f));
@@ -50,15 +55,15 @@ function css() {
 .gq-card h2{margin:0 0 12px;font-size:20px;font-weight:800;line-height:1.3;color:#14181c;letter-spacing:0}
 .gq-card p,.gq-card li{margin:0;font-size:15px;line-height:1.55;color:#3a424a;font-weight:500}
 .gq-card ol{margin:0 0 4px;padding-left:20px}
-.gq-card .gq-opt{display:block!important;width:100%;padding:12px 14px!important;margin-bottom:8px;border-radius:12px;border:2px solid #d9dee3!important;background:#fff}
-.gq-card .gq-opt strong{display:block;font-size:17px;font-weight:800;color:#14181c}
+.gq-card .gq-opt{display:block!important;width:100%;padding:8px 14px!important;margin-bottom:6px;border-radius:12px;border:2px solid #d9dee3!important;background:#fff}
+.gq-card .gq-opt strong{display:block;font-size:16px;font-weight:800;color:#14181c}
 .gq-card .gq-opt span{display:block;font-size:13px;line-height:1.4;color:#5a646e;margin-top:2px;font-weight:500}
 .gq-card .gq-opt[aria-pressed=true]{border-color:#1769e0!important;background:#eef4ff}
 .gq-card .gq-close{display:block!important;width:100%;margin-top:8px;min-height:46px;line-height:46px;border-radius:12px;background:#14181c;color:#fff;font-size:16px;font-weight:800;text-align:center}
 .gq-card .gq-copy{display:block!important;width:100%;margin-top:12px;min-height:46px;line-height:46px;border-radius:12px;background:#eef1f4;color:#14181c;font-size:16px;font-weight:800;text-align:center}
 .gq-card .gq-qr{display:block!important;position:static!important;inset:auto;transform:none;width:min(240px,70%)!important;height:auto!important;aspect-ratio:1;margin:8px auto 12px;image-rendering:pixelated;pointer-events:none}
 .gq-url{font-size:13px!important;color:#5a646e!important;word-break:break-all;text-align:center}
-@media (max-height:420px){.gq-card{padding:14px}.gq-card h2{font-size:17px;margin-bottom:8px}.gq-card .gq-opt{padding:8px 12px!important;margin-bottom:6px}.gq-card .gq-opt span{display:none}.gq-card .gq-qr{width:min(150px,40vh)!important}}`;
+@media (max-height:560px){.gq-card{padding:14px}.gq-card h2{font-size:17px;margin-bottom:8px}.gq-card .gq-opt{padding:8px 12px!important;margin-bottom:6px}.gq-card .gq-opt span{display:none}.gq-card .gq-qr{width:min(150px,40vh)!important}}`;
   document.head.append(s);
 }
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e };
@@ -75,8 +80,8 @@ function sheet(title) {
 }
 export function qualitySheet() {
   const { card, close, done } = sheet('화질');
-  for (const l of LEVELS) {
-    const b = el('button', 'gq-opt'); b.type = 'button'; b.setAttribute('aria-pressed', l.k === cur);
+  for (const l of LEVELS.slice(0, top + 1).reverse()) {
+    const b = el('button', 'gq-opt'); b.type = 'button'; b.setAttribute('aria-pressed', l === level());
     b.append(el('strong', '', `${l.name} ${l.tag}`), el('span', '', l.note));
     b.onclick = () => { setQuality(l.k); close() }; card.append(b);
   }
@@ -89,8 +94,8 @@ export function iosGuide() {
   card.append(ol); done();
 }
 // 화질 · 전체화면 버튼 줄을 host 안에 넣는다
-export function mountBar(host, { full = true, pick = true } = {}) {
-  css();
+export function mountBar(host, { full = true, pick = true, max = '4k' } = {}) {
+  css(); limitTo(max);
   const bar = el('div', 'gq-bar'), q = el('button'), f = el('button', '', '전체화면');
   q.type = f.type = 'button';
   const paint = () => { q.textContent = '화질'; q.append(el('b', '', level().tag)); f.hidden = !full || !fullOffer(); f.style.display = f.hidden ? 'none' : ''; q.style.display = pick ? '' : 'none' };
