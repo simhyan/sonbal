@@ -8,7 +8,7 @@ import { makeRideSound } from './ridesound.js?v=139';
 import { makeSkate, HW as BW } from './skate.js?v=130';
 import { makeSwing } from './swing.js?v=140';
 import { makeRun } from './run.js?v=138';
-import { makeGugu } from './gugu.js?v=142';
+import { makeGugu } from './gugu.js?v=143';
 import { loadPose, openCamera, track, setCount } from './pose.js?v=130';
 import { MORE } from './maps/list.js?v=130';
 
@@ -94,10 +94,10 @@ async function preview(o) { // 고르는 동안 노래를 들려준다
   if (heard === o && src) return; heard = o;
   try { const b = await sound(o); if (heard !== o || !['home', 'stand', 'song', 'level'].includes(state)) return; playBuf(b, true, o); heard = o; } catch (e) { console.error(e); }
 }
-function playBuf(buf, loop, o, end = 0) { // end: 노래보다 먼저 끝낼 때, 그때 맞춰 조용해진다
+function playBuf(buf, loop, o, end = 0, quiet = false) { // quiet: 구구단처럼 문제에 집중할 때 작게, 끝날 때까지 되풀이 // end: 노래보다 먼저 끝낼 때, 그때 맞춰 조용해진다
   stopBuf(); src = ac.createBufferSource(); src.buffer = buf; const a = ac.createGain(); a.gain.value = loop ? 0.55 : 1; src.connect(a).connect(gain);
   if (loop) { src.loop = true; src.start(0, Math.min(40, buf.duration * 0.3)); return; }
-  startAt = ac.currentTime + 0.15; src.start(startAt + (o?.pre || 0));
+  startAt = ac.currentTime + 0.15; src.start(startAt + (o?.pre || 0)); if (quiet) { a.gain.value = 0.28; src.loop = true; return; }
   if (end || o?.cut) { const t = end ? startAt + end : startAt + o.pre + o.cut; a.gain.setValueAtTime(1, t - 3); a.gain.linearRampToValueAtTime(0, t); }
 }
 function stopBuf() { heard = null; if (src) { try { src.stop(); } catch {} src = null; } }
@@ -390,6 +390,7 @@ async function startSong() {
   try {
     const buf = await sound(song); if (state !== 'wait') return;
     endAt = tennis ? song.len : stopAt(song); if (wipe) endAt = Math.min(endAt, LEAD_IN + (song.beats?.[0] || 0) + 100); // 쓱싹쓱싹은 100초 안에
+    if (gugu) endAt = LEAD_IN + 900; // 구구단은 노래 길이와 상관없이 아홉 문제를 다 풀 때까지
     let notes = tennis || wipe || gugu ? [] : bubble ? makeBubbles() : chart(song, level).filter(n => n.t < endAt - 1.2);
     if (sit && !bubble) { // 발 표적은 같은 쪽 손 표적으로 바꾼다
       const f = l => l > 3 ? l - 2 : l, got = new Set();
@@ -400,7 +401,7 @@ async function startSong() {
       const by = new Map(), gap = { easy: 1.2, normal: 0.85, hard: 0.6 }[level]; let last = -9; for (const n of notes) by.set(n.t, (by.get(n.t) || []).concat(n.lane));
       notes = [...by].filter(([t]) => t - last > gap - 0.03 && (last = t)).map(([t, lanes]) => ({ t, lane: lanes[0], lanes, pair: null }));
     }
-    each(() => { P.bones = null; P.inside.forEach(i => { i.in = false; }); P.notes = notes.map(n => ({ ...n, done: null, best: null })); P.play = { score: 0, combo: 0, max: 0, n: { perfect: 0, good: 0, ok: 0, miss: 0 }, errs: [], got: [0, 0, 0, 0] }; P.touch = null; P.fog = wipe ? newFog() : null; P.simH = null; P.inside.forEach(i => { i.s = i.out = -9; }); }); if (gugu) { roll('gugu'); GU.start(PS.length, level, +mapOf('gugu')[0], sit); } if (tennis) { loading = swing ? '도시를 준비하고 있어요' : glide ? '하늘을 준비하고 있어요' : jog ? '숲길을 준비하고 있어요' : board ? '산길을 준비하고 있어요' : luge ? '내리막길을 준비하고 있어요' : '코트를 준비하고 있어요'; roll(luge ? nowRide() : ''); await Promise.race([loadDeep(luge ? nowRide() : 'tennis'), new Promise(r => setTimeout(r, luge ? 40000 : 20000))]); if (state !== 'wait') return; if (luge && !view3()) { loading = '화면을 준비하지 못했어요'; setTimeout(() => { if (state === 'wait') go('song'); }, 2200); return; } swing ? SW.start(PS.length, level) : glide ? GG.start(PS.length, level) : jog ? RN.start(PS.length, level) : board ? SK.start(PS.length, level) : luge ? LG.start(PS.length, level, undefined, (mapOf('luge')[0] === 'sky' ? 'sky' : 'forest')) : TN.start(PS.length, level, foot); if (luge) { each(() => { P.grip = null; P.held = 0; P.mir = null; }); go('grip'); rideGo(); if (!await new Promise(r => { gripped = r; })) return; } } go('play'); playBuf(buf, false, song, endAt < song.len ? endAt : 0); if (tennis) src.loop = true; // 시합이 노래보다 길어지면 노래를 이어서
+    each(() => { P.bones = null; P.inside.forEach(i => { i.in = false; }); P.notes = notes.map(n => ({ ...n, done: null, best: null })); P.play = { score: 0, combo: 0, max: 0, n: { perfect: 0, good: 0, ok: 0, miss: 0 }, errs: [], got: [0, 0, 0, 0] }; P.touch = null; P.fog = wipe ? newFog() : null; P.simH = null; P.inside.forEach(i => { i.s = i.out = -9; }); }); if (gugu) { roll('gugu'); GU.start(PS.length, level, +mapOf('gugu')[0], sit); } if (tennis) { loading = swing ? '도시를 준비하고 있어요' : glide ? '하늘을 준비하고 있어요' : jog ? '숲길을 준비하고 있어요' : board ? '산길을 준비하고 있어요' : luge ? '내리막길을 준비하고 있어요' : '코트를 준비하고 있어요'; roll(luge ? nowRide() : ''); await Promise.race([loadDeep(luge ? nowRide() : 'tennis'), new Promise(r => setTimeout(r, luge ? 40000 : 20000))]); if (state !== 'wait') return; if (luge && !view3()) { loading = '화면을 준비하지 못했어요'; setTimeout(() => { if (state === 'wait') go('song'); }, 2200); return; } swing ? SW.start(PS.length, level) : glide ? GG.start(PS.length, level) : jog ? RN.start(PS.length, level) : board ? SK.start(PS.length, level) : luge ? LG.start(PS.length, level, undefined, (mapOf('luge')[0] === 'sky' ? 'sky' : 'forest')) : TN.start(PS.length, level, foot); if (luge) { each(() => { P.grip = null; P.held = 0; P.mir = null; }); go('grip'); rideGo(); if (!await new Promise(r => { gripped = r; })) return; } } go('play'); playBuf(buf, false, song, endAt < song.len ? endAt : 0, gugu); if (tennis) src.loop = true; // 시합이 노래보다 길어지면 노래를 이어서
   } catch (e) { console.error(e); loading = '노래를 가져오지 못했어요'; setTimeout(() => { if (state === 'wait') go('song'); }, 2200); }
 }
 const WORD = { perfect: ['최고!', 1000], good: ['좋아!', 700], ok: ['아슬아슬!', 400] };
@@ -440,7 +441,7 @@ function finish() {
     if (swing) { const a = SW.m.a[P.i], far = Math.round(a.s - 6); P.play.score = far; P.res = { ...P.play, got: a.got, stars: a.got >= 18 ? 5 : a.got >= 14 ? 4 : a.got >= 9 ? 3 : a.got >= 4 ? 2 : 1 }; return; }
     if (glide) { const a = GG.m.a[P.i], k = a.rings / GG.m.track.rings.length; P.play.score = a.score; P.res = { ...P.play, rings: a.rings, of: GG.m.track.rings.length, stars: k > 0.85 ? 5 : k > 0.65 ? 4 : k > 0.42 ? 3 : k > 0.2 ? 2 : 1 }; return; }
     if (luge) { const r = RG().m.a[P.i].rank; P.play.score = r; P.res = { ...P.play, time: RG().m.a[P.i].done, stars: Math.max(1, 6 - r) }; return; }
-    if (gugu) { const a = GU.m.a[P.i], k = a.right ? a.first / Math.max(a.right, 9) : 0; P.play.score = a.score; P.res = { ...P.play, right: a.right, first: a.first, dan: GU.m.dan, stars: k >= 0.9 ? 5 : k >= 0.7 ? 4 : k >= 0.45 ? 3 : a.right >= 3 ? 2 : 1 }; return; }
+    if (gugu) { const a = GU.m.a[P.i], k = a.first / 9; P.play.score = a.score; P.res = { ...P.play, right: a.right, first: a.first, dan: GU.m.dan, stars: k >= 0.9 ? 5 : k >= 0.7 ? 4 : k >= 0.45 ? 3 : a.right >= 3 ? 2 : 1 }; return; }
     if (wipe) { const t = P.fog.doneT; P.res = { ...P.play, time: t ? Math.round(t) : 0, stars: t ? (t < 30 ? 5 : t < 45 ? 4 : t < 70 ? 3 : 2) : P.play.score >= 90 ? 3 : P.play.score >= 60 ? 2 : 1 }; return; }
     if (tennis) { const a = TN.m.score[P.i], b = TN.m.score[1 - P.i]; P.play.score = a; P.res = { ...P.play, foe: b, stars: a > b ? (b > 3 ? 3 : b > 1 ? 4 : 5) : a >= 3 ? 2 : 1 }; return; }
     const p = P.play.n, acc = (p.perfect + p.good * 0.75 + p.ok * 0.45) / P.notes.length; total += P.play.score; errs.push(...P.play.errs);
@@ -641,7 +642,7 @@ function tick(now) {
   if (state === 'calib') updateCalib();
   if (state === 'grip') updateGrip(dt);
   if (luge && (state === 'grip' || state === 'play')) rideAir(dt);
-  if (state === 'play') { each(updatePlay); if (tennis) DEEP().update(songAt(performance.now()), dt, LEAD_IN, offset); if (wipe && level === 'hard') each(() => regrow(dt)); const done = wipe && PS.map(p => p.fog?.doneT).find(t => t); if (done ? songAt(performance.now()) - LEAD_IN > done + 1.2 : tennis ? DEEP().over : songAt(performance.now()) > endAt + Math.min(offset, 0.5)) finish(); }
+  if (state === 'play') { each(updatePlay); if (tennis) DEEP().update(songAt(performance.now()), dt, LEAD_IN, offset); if (wipe && level === 'hard') each(() => regrow(dt)); const done = wipe && PS.map(p => p.fog?.doneT).find(t => t); if (done ? songAt(performance.now()) - LEAD_IN > done + 1.2 : gugu && GU.over(performance.now() / 1000) ? true : tennis ? DEEP().over : songAt(performance.now()) > endAt + Math.min(offset, 0.5)) finish(); }
   const deep = rallying() && DEEP().scene(songAt(performance.now()), W, H, now / 1000), on3 = deep && !luge; if (C3.hidden === on3) C3.hidden = !on3; for (const p in PLAYS) { const on = !!deep && luge && nowRide() === p, e = $(PLAYS[p][0]); if (e.hidden === on) e.hidden = !on; } if (deep) g.clearRect(0, 0, W, H);
   each(() => { g.save(); g.beginPath(); g.rect(P.x0, 0, P.w, H); g.clip(); if (!rallying()) drawCamera(); drawPlayer(now); g.restore(); });
   if (duo()) { g.fillStyle = '#fff'; g.fillRect(W / 2 - H * 0.004, 0, H * 0.008, H); }
@@ -664,7 +665,7 @@ function drawPlayer(now) { // 한 사람 칸
       if (swing) { text(`${r.score}m`, x, H * 0.335, H * 0.14, duo() && !tie && r.score === hi ? YEL : '#fff'); text(`빛줄을 ${r.got}번 잡았어요`, x, H * 0.44, H * 0.042, SUB); }
       else if (glide) { text(`${r.score}점`, x, H * 0.335, H * 0.14, duo() && !tie && r.score === hi ? YEL : '#fff'); text(`고리 ${r.of}개 중 ${r.rings}개를 통과했어요`, x, H * 0.44, H * 0.042, SUB); }
       else if (jog) { text(`${r.score}점`, x, H * 0.335, H * 0.14, duo() && !tie && r.score === hi ? YEL : '#fff'); text(`장애물 ${r.of}개 중 ${r.clear}개를 넘고 별 ${r.coin}개를 모았어요`, x, H * 0.44, H * 0.042, SUB); }
-      else if (gugu) { text(`${r.right}문제`, x, H * 0.335, H * 0.14, duo() && !tie && r.score === hi ? YEL : '#fff'); text(`${r.dan}단을 ${r.right}문제 맞혔어요. 한 번에 맞힌 문제 ${r.first}개`, x, H * 0.44, H * 0.042, SUB); }
+      else if (gugu) { text(`${r.right}문제`, x, H * 0.335, H * 0.14, duo() && !tie && r.score === hi ? YEL : '#fff'); text(`${r.dan}단 ${r.right >= 9 ? '아홉 문제를 다 풀었어요' : r.right + '문제를 맞혔어요'}. 한 번에 맞힌 문제 ${r.first}개`, x, H * 0.44, H * 0.042, SUB); }
       else if (wipe) { text(`${r.score}%`, x, H * 0.335, H * 0.14, r.win ? YEL : '#fff'); text(`${record ? '새 기록!  ' : ''}${r.time ? `${r.time}초 만에 다 닦았어요` : `창문을 ${r.score}% 닦았어요`}`, x, H * 0.44, H * 0.042, record ? YEL : SUB); }
       else if (luge) { text(`${r.score}등`, x, H * 0.335, H * 0.14, r.score === 1 ? YEL : '#fff'); if (r.time) text(`${Math.floor(r.time / 60) ? Math.floor(r.time / 60) + '분 ' : ''}${Math.round(r.time % 60)}초`, x, H * 0.44, H * 0.05, SUB); }
       else if (duo()) text(tennis ? `${r.score} : ${r.foe}` : `${r.score}점`, x, H * 0.335, H * 0.13, (bubble || tennis) && !tie && r.score === hi ? YEL : '#fff');
@@ -707,7 +708,7 @@ function drawOver(now, dt) { // 화면 전체에 한 번만
   else if (state === 'play') {
     const s = songAt(performance.now()); drawFx(dt);
     if (s < LEAD_IN && !luge) text(tennis ? (foot ? '톡 받고, 뻥 차요!' : '공이 오면 손을 휘둘러요!') : bubble ? '방울을 터뜨려요! 숫자가 점수예요' : gugu ? '블록 줄을 손으로 톡! 쌓아서 모두 몇 개인지 맞혀요' : wipe ? (duo() ? '손으로 쓱싹쓱싹! 창문을 먼저 다 닦아요' : '손으로 쓱싹쓱싹! 김 서린 창문을 닦아요') : motion ? '그림이 네모에 들어오면 따라 해요!' : '공이 동그라미에 들어오면 쳐요!', mid, H * (motion ? 0.17 : tennis ? 0.24 : bubble ? 0.8 : 0.94), H * 0.07, '#fff', 'center', all);
-    if (!tennis) { const x = H * 0.035, w = W - x * 2, h = H * 0.011, y = H * 0.975; g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x, y, Math.max(h, w * clamp(s / endAt, 0, 1)), h, h / 2); g.fill(); }
+    if (!tennis) { const x = H * 0.035, w = W - x * 2, h = H * 0.011, y = H * 0.975; g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x, y, Math.max(h, w * clamp(gugu ? Math.max(...PS.map(p => GU.prog(p.i))) : s / endAt, 0, 1)), h, h / 2); g.fill(); }
     const c = Math.ceil((LEAD_IN - s) / song.beat); if (c >= 1 && c <= 4) text(String(5 - c), mid, H * 0.42, H * 0.3, YEL);
     badge('그만', W - H * 0.035, H * 0.075, H * 0.052, '#fff', 'right');
   }

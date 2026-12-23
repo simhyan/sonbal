@@ -14,14 +14,14 @@ function speak(s) { // 맞혔을 때 구구단을 읽어 준다(기기에 한국
 }
 
 export function makeGugu({ ding, text }) {
-  const m = { a: [], level: 'easy', n: 1, sit: false, dan: 2, order: [], extra: [], k: 1 }, sprites = new Map();
+  const m = { a: [], level: 'easy', n: 1, sit: false, dan: 2, order: [], k: 1 }, sprites = new Map();
   const R = () => m.sit ? 0.6 : 0.52; // 손이 닿았다고 보는 거리
   const pos = p => m.sit ? [[-1.6 * m.k, -1.0], [1.6 * m.k, -1.0], [0, -2.15]][p] : [[-1.35, -0.9], [1.35, -0.9], [0, -2.15]][p];
-  const learn = k => m.level !== 'hard' && k < 9; // 처음 아홉 문제는 줄을 하나씩 쌓으며 차례로
-  const bAt = k => { if (k < 9) return m.order[k]; const e = m.extra; while (e.length <= k - 9) { let b; do b = 1 + (Math.random() * 9 | 0); while (b === (e.length ? e[e.length - 1] : m.order[8])); e.push(b); } return e[k - 9]; };
+  const learn = () => m.level !== 'hard'; // 줄을 하나씩 쌓으며 차례로. 어려움은 섞인 순서로 바로 묻는다
+  const bAt = k => m.order[k];
 
   function start(n, level, dan, sit) {
-    Object.assign(m, { level, n, sit, dan, extra: [], order: level === 'hard' ? shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]) : [1, 2, 3, 4, 5, 6, 7, 8, 9] });
+    Object.assign(m, { level, n, sit, dan, order: level === 'hard' ? shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]) : [1, 2, 3, 4, 5, 6, 7, 8, 9] });
     m.a = Array.from({ length: n }, (_, i) => ({ i, idx: -1, b: 0, rows: 0, phase: 'idle', t0: 0, tg: [], score: 0, right: 0, first: 0, asked: 0, tried: false, wrong: [], facts: {}, hint: 0, from: null }));
     try { speechSynthesis?.cancel(); } catch {}
   }
@@ -35,8 +35,9 @@ export function makeGugu({ ding, text }) {
     a.tg = l.map((n, i) => ({ kind: 'num', n, p: p[i], born: now, armed: false, since: 0, last: 0 }));
   }
   function next(a, now) {
+    if (a.idx >= 8) { a.phase = 'done'; a.t0 = now; a.tg = []; return; } // 아홉 문제를 다 풀면 끝
     a.idx++; a.b = bAt(a.idx); a.tried = false; a.wrong = []; a.hint = 0; a.asked++;
-    if (learn(a.idx)) { a.rows = a.b - 1; a.phase = 'row'; a.t0 = now; a.tg = [{ kind: 'row', p: a.b % 2 ? 0 : 1, born: now, armed: false, since: 0, last: 0 }]; }
+    if (learn()) { a.rows = a.b - 1; a.phase = 'row'; a.t0 = now; a.tg = [{ kind: 'row', p: a.b % 2 ? 0 : 1, born: now, armed: false, since: 0, last: 0 }]; }
     else { a.rows = m.level === 'hard' ? 0 : a.b; ask(a, now); }
   }
   function tick(i, now) { // now: 초
@@ -46,6 +47,8 @@ export function makeGugu({ ding, text }) {
     else if (a.phase === 'hint') { const h = Math.min(a.b, Math.floor((now - a.t0 - 0.5) / 0.55) + 1); if (h > a.hint) { a.hint = h; ding(392 + h * 45, 0.12); } if (now - a.t0 > 0.5 + a.b * 0.55 + 0.7) ask(a, now); }
     else if (a.phase === 'yay') { if (now - a.t0 > 1.7) next(a, now); }
   }
+  const over = now => m.a.length > 0 && m.a.every(a => a.phase === 'done' && now - a.t0 > 1.2); // 모두 다 풀었는지
+  const prog = i => { const a = m.a[i]; return a ? (a.phase === 'done' ? 9 : Math.max(0, a.idx)) / 9 : 0; };
   function pick(a, t, now) {
     const n = m.dan * a.b;
     if (t.kind === 'row') { a.phase = 'fly'; a.t0 = now; a.from = pos(t.p); a.tg = []; ding(660, 0.12); return; }
@@ -102,13 +105,13 @@ export function makeGugu({ ding, text }) {
       if (label(r)) num(String(d * (r + 1)), ax + d * s + s * 0.2, y + s / 2, s * 0.62, a.phase === 'hint' && r === a.hint - 1 || a.phase === 'yay' ? '#ffd84a' : '#fff', 'left');
       else if (m.level === 'easy' && a.phase === 'ask' && r === a.rows - 1) num('?', ax + d * s + s * 0.2, y + s / 2, s * 0.62, '#ffd84a', 'left');
     }
-    if (a.rows) face(g, ax + d * s / 2, ay - (a.rows - 0.5) * s - hop, Math.min(s, d * s * 0.6), now, a.phase === 'yay');
+    if (a.rows) face(g, ax + d * s / 2, ay - (a.rows - 0.5) * s - hop, Math.min(s, d * s * 0.6), now, a.phase === 'yay' || a.phase === 'done');
     if (a.phase === 'fly') { const k = ease(clamp(t / 0.45, 0, 1)), fx = cx + a.from[0] * U - d * s / 2, fy = CY + a.from[1] * U - s / 2, tx = ax, ty = ay - a.b * s; row(g, fx + (tx - fx) * k, fy + (ty - fy) * k - Math.sin(k * Math.PI) * s, s, d, col, (a.b - 1) % 2 === 1); }
     if (a.phase === 'yay') for (let q = 0; q < 10; q++) { const an = q * 0.63 + i, rr = s * (1 + t * 5), px = ax + d * s / 2 + Math.cos(an) * rr, py = ay - a.rows * s / 2 + Math.sin(an) * rr * 0.8; g.globalAlpha = Math.max(0, 1 - t / 0.9); g.fillStyle = q % 2 ? '#ffd84a' : '#fff'; g.beginPath(); g.arc(px, py, s * 0.09, 0, 7); g.fill(); g.globalAlpha = 1; }
     // 위쪽 식
-    const big = H * (one ? 0.095 : 0.07), ey = H * 0.072, eq = a.phase === 'row' || a.phase === 'fly' ? `${d} × ${a.b}` : `${d} × ${a.b} = ${a.phase === 'yay' ? n : '?'}`;
-    text(eq, cx, ey, big, a.phase === 'yay' ? '#ffd84a' : '#fff', 'center', w * 0.62);
-    const sub = a.phase === 'yay' ? chant(d, a.b) : a.phase === 'hint' ? Array.from({ length: a.hint }, (_, r) => d * (r + 1)).join(', ') : `${d}개씩 ${a.b}줄`;
+    const big = H * (one ? 0.095 : 0.07), ey = H * 0.072, eq = a.phase === 'done' ? `${d}단 끝!` : a.phase === 'row' || a.phase === 'fly' ? `${d} × ${a.b}` : `${d} × ${a.b} = ${a.phase === 'yay' ? n : '?'}`;
+    text(eq, cx, ey, big, a.phase === 'yay' || a.phase === 'done' ? '#ffd84a' : '#fff', 'center', w * 0.62);
+    const sub = a.phase === 'done' ? (m.n > 1 && !over(now) ? '친구를 기다려요' : '') : a.phase === 'yay' ? chant(d, a.b) : a.phase === 'hint' ? Array.from({ length: a.hint }, (_, r) => d * (r + 1)).join(', ') : `${d}개씩 ${a.b}줄`;
     if (sub) text(sub, cx, ey + big * 0.78, H * 0.04, a.phase === 'yay' || a.phase === 'hint' ? '#ffd84a' : 'rgba(255,255,255,.85)', 'center', w * 0.62);
     // 오른쪽 구구단표(혼자일 때): 맞힌 줄이 하나씩 채워진다
     if (one) { const tx = cx + 2.35 * U, px = Math.min(H * 0.05, (x0 + w - tx - H * 0.03) / 5.2); if (px > H * 0.022) for (let b = 1; b <= 9; b++) { const done = a.facts[b], cur = b === a.b; num(`${d} × ${b} = ${done ? d * b : cur && a.phase !== 'yay' ? '?' : ''}`, tx, H * 0.2 + (b - 1) * H * 0.082, px, cur ? '#ffd84a' : done ? '#fff' : 'rgba(255,255,255,.4)', 'left'); } }
@@ -129,5 +132,5 @@ export function makeGugu({ ding, text }) {
       }
     }
   }
-  return { m, start, tick, pose, ideal, draw };
+  return { m, start, tick, pose, ideal, draw, over, prog };
 }
