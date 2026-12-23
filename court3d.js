@@ -11,14 +11,14 @@ export const CAM = { back: 8.4, h: 3.5, look: 0.9, fov: 31, follow: 0.62 };
 
 export async function makeCourt(canvas, { Z, WIDE }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true); renderer.autoClear = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true); renderer.autoClear = false;
   const scene = new THREE.Scene(), TL = new THREE.TextureLoader(), GL = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const tex = async (n, color) => { const t = await TL.loadAsync(A + n); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   const [sky, groundN, trees, crowd, ...men] = await Promise.all([tex('sky.webp', true), tex('ground_n.webp'), tex('trees.webp', true), tex('crowd.webp', true), ...['Male_Child_01', 'Female_Child_01', 'Sports_Male_04'].map(n => GL.loadAsync(A + n + '.low.glb').then(g => g.scene))]);
 
   // ── 빛 ──
-  scene.add(new THREE.HemisphereLight('#cfe0f5', '#8a978c', 2.1));
-  const sun = new THREE.DirectionalLight('#fff0d6', 2.9); sun.position.set(13, 17, -5); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.025; sun.shadow.radius = 2.2; Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 4, far: 42 }); scene.add(sun);
+  scene.add(new THREE.HemisphereLight('#cfe0f5', '#8a978c', 1.6));
+  const sun = new THREE.DirectionalLight('#ffedcc', 3.7); sun.position.set(13, 17, -5); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.025; sun.shadow.radius = 2.2; Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 4, far: 42 }); scene.add(sun);
   scene.fog = new THREE.Fog('#c3d6ea', 34, 120);
   const mesh = (geo, mat, x = 0, y = 0, z = 0, o = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); o.add(m); return m; };
   const box = (w, h, d, mat, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
@@ -32,10 +32,10 @@ export async function makeCourt(canvas, { Z, WIDE }) {
   const paint = (c1, seed) => {
     const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = c1; g.fillRect(0, 0, 512, 512); let r = seed; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 260; i++) { const x = R() * 512, y = R() * 512, s = 20 + R() * 90, q = g.createRadialGradient(x, y, 0, x, y, s), w = R() < 0.5 ? '255,255,255' : '0,10,20'; q.addColorStop(0, `rgba(${w},${0.008 + R() * 0.014})`); q.addColorStop(1, `rgba(${w},0)`); g.fillStyle = q; g.fillRect(x - s, y - s, s * 2, s * 2); }
-    const im = g.getImageData(0, 0, 512, 512); for (let i = 0; i < im.data.length; i += 4) { const n = (R() - 0.5) * 15; im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } g.putImageData(im, 0, 0);
+    const im = g.getImageData(0, 0, 512, 512); for (let i = 0; i < im.data.length; i += 4) { const n = (R() - 0.5) * 24; im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } g.putImageData(im, 0, 0);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; return t;
   };
-  const floor = (w, d, map, y, rep) => { map.repeat.set(...rep); const n = groundN.clone(); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.repeat.set(w / 1.6, d / 1.6); const m = mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map, normalMap: n, normalScale: new THREE.Vector2(0.28, 0.28), roughness: 0.88, metalness: 0 }), 0, y, 0); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; return m; };
+  const floor = (w, d, map, y, rep) => { map.repeat.set(...rep); const n = groundN.clone(); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.repeat.set(w / 1.6, d / 1.6); const m = mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map, normalMap: n, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.88, metalness: 0 }), 0, y, 0); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; return m; };
   const SIDE = WIDE + 4.6, END = Z + 8.4; // 담장 자리
   const floors = [[paint('#3d7159', 77), paint('#4a6b4f', 77)], [paint('#33658f', 31), paint('#a8623c', 31)]], ground = [floor(90, 90, floors[0][0], 0, [12, 12]), floor(WIDE * 2, L * 2, floors[1][0], 0.004, [2, 4])]; floors[0][1].repeat.set(12, 12); floors[1][1].repeat.set(2, 4); // 테니스는 파란 코트, 족구는 붉은 코트
   const white = new THREE.MeshStandardMaterial({ color: '#e9ebee', roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -43,6 +43,16 @@ export async function makeCourt(canvas, { Z, WIDE }) {
   const IN = WIDE * 0.76, SV = L * 0.54;
   for (const k of [-1, 1]) { line(0.07, L * 2 + 0.1, k * WIDE, 0); only.push(line(0.06, L * 2, k * IN, 0), line(IN * 2, 0.06, 0, k * SV), line(0.06, 0.22, 0, k * (L - 0.12))); line(WIDE * 2 + 0.07, 0.1, 0, k * L); }
   only.push(line(0.06, SV * 2, 0, 0));
+
+  // 바닥에 쌓인 흔적: 뛰어다닌 자리, 신발 자국, 공 자국, 담장 그늘. 한 장으로 덮는다
+  { const W = 1024, H = Math.round(W * END / SIDE), k = W / (SIDE * 2), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); let r = 5; const R = () => (r = (r * 16807) % 2147483647) / 2147483647, px = x => (x + SIDE) * k, pz = z => (z + END) * k;
+    const spot = (x, z, a, b, col, al) => { g.save(); g.translate(px(x), pz(z)); g.scale(a * k, b * k); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${col},${al})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
+    for (const e of [-1, 1]) { spot(0, e * (L + 0.25), WIDE * 0.8, 1.15, '214,222,214', 0.26); for (let i = 0; i < 5; i++) spot((R() - 0.5) * WIDE * 1.4, e * (L + (R() - 0.4) * 1.4), 0.5 + R() * 0.7, 0.3 + R() * 0.4, '226,230,220', 0.2); spot(0, e * SV * 0.9, WIDE * 0.5, 0.8, '214,222,226', 0.13); }
+    for (let i = 0; i < 34; i++) spot((R() - 0.5) * SIDE * 2, (R() - 0.5) * END * 2, 0.6 + R() * 2.2, 0.5 + R() * 1.6, R() < 0.6 ? '6,18,20' : '220,226,214', 0.04 + R() * 0.09);
+    g.lineCap = 'round'; for (let i = 0; i < 46; i++) { const e = R() < 0.5 ? -1 : 1, x = px((R() - 0.5) * WIDE * 1.9), z = pz(e * (L * (0.55 + R() * 0.62))), a = R() * 6.3, l = (0.08 + R() * 0.2) * k; g.strokeStyle = `rgba(12,18,24,${0.05 + R() * 0.12})`; g.lineWidth = 1.5 + R() * 2.5; g.beginPath(); g.moveTo(x, z); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + 0.6, z + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, z + Math.sin(a) * l); g.stroke(); }
+    for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(222,232,150,${0.06 + R() * 0.12})`; g.beginPath(); g.ellipse(px((R() - 0.5) * WIDE * 1.9), pz((R() - 0.5) * L * 1.9), 1.6 + R() * 1.6, 2 + R() * 2.4, R(), 0, 7); g.fill(); }
+    for (const [x0, z0, x1, z1, a] of [[SIDE, 0, SIDE - 1.6, 0, 0.62], [-SIDE, 0, -SIDE + 1, 0, 0.4], [0, -END, 0, -END + 0.9, 0.5], [0, END, 0, END - 0.9, 0.4]]) { const q = g.createLinearGradient(px(x0), pz(z0), px(x1), pz(z1)); q.addColorStop(0, `rgba(4,14,20,${a})`); q.addColorStop(x0 > 0 ? 0.86 : 0.3, `rgba(4,14,20,${a * (x0 > 0 ? 0.72 : 0.4)})`); q.addColorStop(1, 'rgba(4,14,20,0)'); g.fillStyle = q; g.fillRect(0, 0, W, H); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; const m = mesh(new THREE.PlaneGeometry(SIDE * 2, END * 2), new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0, 0.011, 0); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; m.renderOrder = 1; }
 
   // ── 그물 ── 가운데가 살짝 처진다
   const NW = WIDE + 0.5, top = x => 0.9 + 0.1 * (x / NW) ** 2;
@@ -59,7 +69,12 @@ export async function makeCourt(canvas, { Z, WIDE }) {
   const steel = lam('#20332b'), metal = lam('#8d969c'); for (const k of [-1, 1]) mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.07, 10), steel, k * NW, 0.53, 0).castShadow = true;
 
   // ── 담장과 관중석 ──
-  const wallM = lam('#2c5c48'), concrete = lam('#8c9299'), dark = lam('#39434d'), seat = lam('#2b5077');
+  const cloth = (() => { const c = document.createElement('canvas'); c.width = 2048; c.height = 256; const g = c.getContext('2d'); let r = 21; const R = () => (r = (r * 16807) % 2147483647) / 2147483647; const q = g.createLinearGradient(0, 0, 0, 256); q.addColorStop(0, '#3a7a60'); q.addColorStop(0.7, '#2c6650'); q.addColorStop(1, '#1d4537'); g.fillStyle = q; g.fillRect(0, 0, 2048, 256); // 담장에 두른 천: 주름, 올, 위아래 끈 구멍
+    for (let i = 0; i < 90; i++) { const x = R() * 2048, w = 12 + R() * 54, u = g.createLinearGradient(x, 0, x + w, 0), a = 0.05 + R() * 0.13; u.addColorStop(0, 'rgba(0,12,8,0)'); u.addColorStop(0.45, `rgba(0,12,8,${a})`); u.addColorStop(0.6, `rgba(190,235,215,${a * 0.7})`); u.addColorStop(1, 'rgba(190,235,215,0)'); g.fillStyle = u; g.save(); g.transform(1, 0, (R() - 0.5) * 0.3, 1, 0, 0); g.fillRect(x - 60, 0, w + 120, 256); g.restore(); }
+    g.fillStyle = 'rgba(0,10,8,.1)'; for (let y = 0; y < 256; y += 4) g.fillRect(0, y, 2048, 1); for (let x = 0; x < 2048; x += 4) g.fillRect(x, 0, 1, 256);
+    g.fillStyle = '#e7ece8'; g.fillRect(0, 26, 2048, 7); g.fillStyle = 'rgba(0,14,10,.4)'; g.fillRect(0, 12, 2048, 2); for (let x = 16; x < 2048; x += 51) for (const y of [7, 247]) { g.fillStyle = '#c3cbc7'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); g.fillStyle = '#10261e'; g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; })();
+  const wallM = lam('#ffffff', { map: cloth }), concrete = lam('#8c9299'), dark = lam('#39434d'), seat = lam('#2b5077');
   for (const k of [-1, 1]) {
     box(SIDE * 2, 2.1, 0.08, wallM, 0, 1.05, k * END); box(0.08, 2.1, END * 2, wallM, k * SIDE, 1.05, 0); box(SIDE * 2, 0.06, 0.14, metal, 0, 2.12, k * END); box(0.14, 0.06, END * 2, metal, k * SIDE, 2.12, 0);
     for (let x = -SIDE; x <= SIDE + 0.1; x += SIDE / 5) box(0.07, 2.2, 0.12, steel, x, 1.1, k * (END - 0.03));
@@ -76,7 +91,7 @@ export async function makeCourt(canvas, { Z, WIDE }) {
     for (let x = -SIDE - 2; x < SIDE + 2; x += 0.62) if (rnd() < 0.8) spots.push([x + rnd() * 0.12, 2.5 + r * 0.55, k * (END + 1.02 + r * 0.95), k > 0 ? Math.PI : 0]);
     for (let z = -END; z < END; z += 0.66) if (rnd() < 0.7) spots.push([k * (SIDE + 1.02 + r * 0.95), 2.5 + r * 0.55, z + rnd() * 0.12, k > 0 ? -Math.PI / 2 : Math.PI / 2]);
   }
-  const cg = new THREE.PlaneGeometry(1.1, 1.375), cm = new THREE.MeshBasicMaterial({ map: crowd, alphaTest: 0.45, color: '#9da1a6' }), cell = new Float32Array(spots.length * 2), uT = { value: 0 }, uJoy = { value: 0 };
+  const cg = new THREE.PlaneGeometry(1.1, 1.375), cm = new THREE.MeshBasicMaterial({ map: crowd, alphaTest: 0.45, color: '#e6e2da' }), cell = new Float32Array(spots.length * 2), uT = { value: 0 }, uJoy = { value: 0 };
   cm.onBeforeCompile = s => {
     s.uniforms.uT = uT; s.uniforms.uJoy = uJoy;
     s.vertexShader = 'attribute vec2 cell;uniform float uT,uJoy;\n' + s.vertexShader
@@ -95,6 +110,12 @@ export async function makeCourt(canvas, { Z, WIDE }) {
   for (const x of [-0.35, 0.35]) for (const z of [-0.35, 0.35]) only.push(box(0.06, 1.75, 0.06, steel, ux + x, 0.87, z));
   only.push(box(0.8, 0.07, 0.8, wood, ux, 1.75, 0), box(0.08, 0.75, 0.8, wood, ux + 0.4, 2.1, 0)); for (let i = 1; i < 5; i++) only.push(box(0.05, 0.04, 0.7, steel, ux - 0.38, i * 0.35, 0)); only.slice(-10).forEach(o => { o.castShadow = true; });
   for (const k of [-1, 1]) { box(0.5, 0.07, 1.7, wood, -NW - 1.7, 0.45, k * 2.6).castShadow = true; for (const q of [-0.7, 0.7]) box(0.4, 0.42, 0.06, steel, -NW - 1.7, 0.21, k * 2.6 + q); }
+
+  // 의자 곁 소품: 수건, 물병, 가방, 공 바구니, 파라솔
+  { const cyl = (a, b, h, mat, x, y, z) => { const m = mesh(new THREE.CylinderGeometry(a, b, h, 14), mat, x, y, z); m.castShadow = true; return m; }, bx = -NW - 1.7, col = c => lam(c), red = col('#d8453a'), blue = col('#2f7fd0'), sand = col('#e8c65a'), yl = new THREE.MeshLambertMaterial({ color: '#d6ea3a' });
+    for (const k of [-1, 1]) { const M = k < 0 ? blue : red, z = k * 2.6; box(0.52, 0.03, 0.42, M, bx, 0.5, z + 0.5); box(0.03, 0.26, 0.42, M, bx + 0.26, 0.38, z + 0.5); for (let i = 0; i < 2; i++) { cyl(0.04, 0.04, 0.2, blue, bx + 0.05, 0.585, z - 0.35 - i * 0.14); cyl(0.022, 0.022, 0.05, wood, bx + 0.05, 0.71, z - 0.35 - i * 0.14); } const b = box(0.34, 0.34, 0.75, M, bx + 0.05, 0.17, z + k * 1.35); b.castShadow = true; box(0.36, 0.05, 0.77, dark, bx + 0.05, 0.24, z + k * 1.35);
+      cyl(0.03, 0.03, 2.5, metal, bx - 0.5, 1.25, z); const top = mesh(new THREE.ConeGeometry(1.25, 0.42, 8, 1, true), new THREE.MeshLambertMaterial({ color: k < 0 ? '#e9eef2' : '#f0e6d2', side: THREE.DoubleSide }), bx - 0.5, 2.55, z); top.castShadow = true; }
+    cyl(0.24, 0.17, 0.4, steel, bx, 0.2, 0); const bg = new THREE.SphereGeometry(0.075, 10, 8); for (let i = 0; i < 15; i++) { const a = i * 2.4, q = i < 9 ? 0.17 : 0.08; mesh(bg, yl, bx + Math.cos(a) * q, i < 9 ? 0.41 : 0.5, Math.sin(a) * q); } }
 
   { // 움직이지 않는 상자들은 재질마다 하나로 합쳐 빨리 그린다
     const by = new Map(); scene.updateMatrixWorld(true); scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !only.includes(o) && o.material.isMeshLambertMaterial) { const k = o.material.uuid + o.castShadow; by.set(k, (by.get(k) || []).concat(o)); } });

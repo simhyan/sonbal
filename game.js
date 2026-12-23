@@ -313,7 +313,7 @@ function thud(f, v, len, noise) { // 공 치는 소리
   if (!noise) return; const b = ac.createBuffer(1, ac.sampleRate * 0.05, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / d.length * 6) * noise; const s = ac.createBufferSource(); s.buffer = b; s.connect(gain); s.start(t);
 }
 let court = null, courtWait = null; const C3 = $('gl'); // 입체 화면. 처음 테니스를 고를 때 받아 온다
-const loadCourt = () => courtWait ||= import('./court3d.js?v=130').then(k => k.makeCourt(C3, { Z, WIDE })).then(c => { court = c; }).catch(e => { console.error('입체 화면 안 됨', e); courtWait = null; });
+const loadCourt = () => courtWait ||= import('./court3d.js?v=146').then(k => k.makeCourt(C3, { Z, WIDE })).then(c => { court = c; }).catch(e => { console.error('입체 화면 안 됨', e); courtWait = null; });
 // 탈것 놀이 네 가지의 입체 화면. 맵마다 빛과 땅이 달라서, 맵을 바꾸면 화면을 새로 만든다
 const MAPS = { // 놀이마다 고를 수 있는 맵: [이름표, 이름, 파일]. 파일이 없으면 처음부터 있던 맵
   gugu: [2, 3, 4, 5, 6, 7, 8, 9].map(d => [String(d), d + '단']),
@@ -322,7 +322,7 @@ const MAPS = { // 놀이마다 고를 수 있는 맵: [이름표, 이름, 파일
 for (const [play, id, name, file] of MORE) MAPS[play].push([id, name, file]);
 const RND = { pick: {}, used: {} }, reroll = p => { const l = MAPS[p]; let q; do q = l[Math.random() * l.length | 0][0]; while (l.length > 1 && q === RND.pick[p]); RND.pick[p] = q; RND.used[p] = false; };
 const roll = p => { if (mode.maps[p] !== 'rand') return; if (!RND.pick[p] || RND.used[p]) reroll(p); RND.used[p] = true; }; // 랜덤이면 판마다 다른 맵
-const mapOf = p => { if (mode.maps[p] === 'rand' && !RND.pick[p]) reroll(p); const k = mode.maps[p] === 'rand' ? RND.pick[p] : mode.maps[p]; return MAPS[p]?.find(q => q[0] === k) || MAPS[p]?.[0]; }, PLAYS = { luge: ['gl2', './luge3d.js?v=130', (k, c, K) => k.makeRide(c, { HW, K })], glide: ['gl3', './glide3d.js?v=130', (k, c, K) => k.makeSky(c, K)], skate: ['gl4', './luge3d.js?v=130', (k, c, K) => k.makeRide(c, { HW: BW, board: true, K })], run: ['gl6', './run3d.js?v=145', (k, c) => k.makeTrail(c)], swing: ['gl5', './swing3d.js?v=140', (k, c, K) => k.makeTown(c, K)] };
+const mapOf = p => { if (mode.maps[p] === 'rand' && !RND.pick[p]) reroll(p); const k = mode.maps[p] === 'rand' ? RND.pick[p] : mode.maps[p]; return MAPS[p]?.find(q => q[0] === k) || MAPS[p]?.[0]; }, PLAYS = { luge: ['gl2', './luge3d.js?v=146', (k, c, K) => k.makeRide(c, { HW, K })], glide: ['gl3', './glide3d.js?v=130', (k, c, K) => k.makeSky(c, K)], skate: ['gl4', './luge3d.js?v=146', (k, c, K) => k.makeRide(c, { HW: BW, board: true, K })], run: ['gl6', './run3d.js?v=145', (k, c) => k.makeTrail(c)], swing: ['gl5', './swing3d.js?v=140', (k, c, K) => k.makeTown(c, K)] };
 const V3D = { luge: {}, glide: {}, skate: {}, swing: {}, run: {} }, nowRide = () => swing ? 'swing' : glide ? 'glide' : jog ? 'run' : board ? 'skate' : 'luge';
 function loadMap(p) {
   const o = V3D[p], [el, src, make] = PLAYS[p], q = mapOf(p) || [], id = q[2] ? q[0] : 'base'; if (o.id === id && o.wait) return o.wait;
