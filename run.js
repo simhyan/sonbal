@@ -2,7 +2,7 @@
 // 길은 곧은 세 줄. s: 달려온 거리(미터), d: 길 가운데에서 오른쪽으로 얼마나, y: 땅에서 뜬 높이, tuck: 얼마나 숙였는지(0~1)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const LANE = 1.5; // 줄 사이 거리
-const SPEED = { easy: 7.4, normal: 8.8, hard: 10.2 }, GAP = { easy: 2.9, normal: 2.3, hard: 1.85 }, SECS = 78, LOW = 0.45, FONT = '"Pretendard Variable","Malgun Gothic",sans-serif';
+const SPEED = { easy: 8.9, normal: 10.6, hard: 12.2 }, GAP = { easy: 2.9, normal: 2.3, hard: 1.85 }, SECS = 78, LOW = 0.45, FONT = '"Pretendard Variable","Malgun Gothic",sans-serif';
 const SIDE = 0.7, BACK = 0.33, HOP = 0.3; // 어깨너비의 몇 배를 옮기면 옆줄인지, 돌아오는 자리, 뛰어오른 것으로 치는 높이
 
 // 장애물: jump 통나무(뛰어넘기), duck 걸친 나무(숙이기), side 바위·통(옆줄로). block: 막힌 줄(왼쪽·가운데·오른쪽)
@@ -116,7 +116,7 @@ export function makeRun({ g, pill, text, size, sound, view }) { // view(): 입�
     else if (s - a.hit < 0.7) say('쿵!', 0.13);
     else if (c && c.k !== 'ok') { const col = { up: '#30d158', down: '#0a84ff', left: '#ff9f0a', right: '#ff9f0a' }[c.k], r = H * (0.085 + 0.012 * Math.sin(s * 14)); arrow(mx, H * 0.2, r, c.k, col); say({ up: '점프!', down: '숙여요!', left: '왼쪽!', right: '오른쪽!' }[c.k], 0.1, '#fff', 0.36); }
     else if (s - a.good < 0.6 && a.why !== 'side') say('좋아요!', 0.1, '#ffd60a');
-    else if (t < 5 && a.next === 0) say(duo ? '제자리에서 뛰어요!' : '제자리에서 뛰면 달려요!', 0.08);
+    else if (a.pace < 0.08 && t > 0.8) say('뛰면 빨라져요!', 0.08);
   }
   return {
     start, pose, update, draw, cue, score, get m() { return m; }, get over() { return !!m?.over; },

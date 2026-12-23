@@ -2,7 +2,7 @@
 // 긴 쪽 3840점(4K)까지 그리고, 느리면 스스로 낮춘다
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { LANE } from './run.js?v=138';
+import { LANE } from './run.js?v=145';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), DIR = 'run/', VER = '?v=1';
 const SEE = 150, LOOP = 176, GROUND = 8; // 보이는 거리, 숲이 되풀이되는 길이, 땅 무늬가 맞물리는 길이(미터)
 
